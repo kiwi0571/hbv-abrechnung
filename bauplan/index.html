@@ -1,0 +1,447 @@
+<meta charset="utf-8">
+<title>Bauplan HBV-Abrechnungstool</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* Layout: one reading column with a sticky section index on wide screens; tables scroll in their own box */
+:root{
+  --bg:#fbfaf8; --surface:#ffffff; --fg:#1f1d1a; --muted:#6b645b; --line:#e6e0d8;
+  --accent:#e06d0c; --accent-soft:#fdeedd; --ok:#2f7d4f; --warn:#a15c00; --warn-soft:#fff3dc;
+  --display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#171513; --surface:#211e1b; --fg:#efe9e2; --muted:#a69d92; --line:#36312b;
+  --accent:#f5913a; --accent-soft:#3a2614; --ok:#6cc08f; --warn:#f0b35a; --warn-soft:#3a2c14; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#171513; --surface:#211e1b; --fg:#efe9e2; --muted:#a69d92; --line:#36312b;
+  --accent:#f5913a; --accent-soft:#3a2614; --ok:#6cc08f; --warn:#f0b35a; --warn-soft:#3a2c14; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.6}
+.wrap{max-width:1120px;margin:0 auto;padding-block:32px 80px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:220px minmax(0,1fr);gap:48px}
+@media (max-width:860px){.wrap{grid-template-columns:minmax(0,1fr);gap:24px}nav.toc{display:none}}
+nav.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 24px);align-self:start;font-size:14px}
+nav.toc a{display:block;color:var(--muted);text-decoration:none;padding:4px 0 4px 12px;border-left:2px solid var(--line)}
+nav.toc a:hover,nav.toc a:focus-visible{color:var(--fg);border-left-color:var(--accent);outline:none}
+header.hero{display:flex;gap:24px;align-items:center;padding-bottom:28px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header.hero img{width:96px;height:96px;border-radius:50%;flex:none}
+header.hero .t{min-width:0;flex:1 1 300px}
+.eyebrow{font-family:var(--display);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-size:14px}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(34px,5vw,48px);line-height:1.05;margin:4px 0 8px;text-wrap:balance}
+h2{font-family:var(--display);font-weight:700;font-size:28px;line-height:1.15;margin:0 0 12px;text-wrap:balance}
+h3{font-size:17px;font-weight:600;margin:20px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.lead{color:var(--muted);font-size:17px}
+main{min-width:0}
+section{padding-top:40px;scroll-margin-top:16px}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.chip{display:inline-block;font-size:13px;padding:2px 10px;border-radius:999px;background:var(--accent-soft);color:var(--fg)}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface);margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;font-size:13px;letter-spacing:.03em;color:var(--muted);background:var(--bg)}
+tr:last-child td{border-bottom:none}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.yes{color:var(--ok);font-weight:600}.no{color:var(--muted)}
+code,.mono{font-family:var(--mono);font-size:13px}
+.decisions{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
+.dec{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.dec b{display:block;font-size:13px;color:var(--muted);font-weight:600;letter-spacing:.03em;text-transform:uppercase;margin-bottom:2px}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0;counter-reset:s}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:14.5px;position:relative}
+.step::before{counter-increment:s;content:counter(s);font-family:var(--display);font-weight:700;font-size:22px;color:var(--accent);display:block;line-height:1}
+.step strong{display:block;margin:4px 0 2px}
+.note{background:var(--warn-soft);border-left:3px solid var(--warn);padding:12px 16px;border-radius:0 8px 8px 0;margin:16px 0;max-width:72ch}
+.note b{color:var(--warn)}
+ul.check{list-style:none;padding:0;margin:8px 0}
+ul.check li{padding:6px 0 6px 28px;position:relative;max-width:70ch}
+ul.check li::before{content:"";position:absolute;left:4px;top:12px;width:12px;height:12px;border:2px solid var(--accent);border-radius:3px}
+.phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.phase{border:1px solid var(--line);border-radius:8px;padding:16px;background:var(--surface)}
+.phase h3{margin-top:0}
+.phase ul{margin:0;padding-left:20px}
+footer{margin-top:56px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+@media (prefers-reduced-motion:no-preference){nav.toc a{transition:color .15s,border-color .15s}}
+</style>
+
+<div class="wrap">
+  <nav class="toc" aria-label="Inhalt">
+    <a href="#entscheidungen">Entscheidungen</a>
+    <a href="#rollen">Rollen</a>
+    <a href="#ablauf">Ablauf</a>
+    <a href="#seiten">Seiten</a>
+    <a href="#positionen">Positionsarten</a>
+    <a href="#schiri">Schiedsrichter</a>
+    <a href="#pdf">PDF und Versand</a>
+    <a href="#kontierung">Kontierung und DATEV</a>
+    <a href="#backend">Backend</a>
+    <a href="#sondersaetze">Sondersätze</a>
+    <a href="#korrektur">Korrekturen</a>
+    <a href="#daten">Datenmodell</a>
+    <a href="#sicherheit">Sicherheit</a>
+    <a href="#vorbereitung">Vor dem Start</a>
+    <a href="#stufen">Ausbaustufen</a>
+  </nav>
+
+  <main>
+    <header class="hero">
+      <img src="hbv-logo.jpg" alt="Logo Hessischer Basketball Verband">
+      <div class="t">
+        <div class="eyebrow">Hessischer Basketball Verband · Geschäftsstelle</div>
+        <h1>Bauplan Abrechnungstool</h1>
+        <p class="lead">Webbasiertes Abrechnungsportal als WordPress-Plugin für alle haupt- und ehrenamtlich Mitarbeitenden. Grundlage sind die HBV-Finanzordnung (Stand Mai 2024) und die HBV-Honorarrichtlinien vom 13.03.2023.</p>
+        <div class="meta"><span class="chip">Version 1 · Überarbeitung 7</span><span class="chip">Stand 19.10.2026</span><span class="chip">WordPress · PHP 8.4</span></div>
+      </div>
+    </header>
+
+    <section id="entscheidungen">
+      <h2>Getroffene Entscheidungen</h2>
+      <div class="decisions">
+        <div class="dec"><b>Freigabe</b>Keine Freigabe im Tool. Jede Abrechnung geht direkt an rechnungen@hbv-basketball.de, geprüft wird in der Geschäftsführung.</div>
+        <div class="dec"><b>Belege</b>Digitale Belege (Foto oder PDF) reichen aus.</div>
+        <div class="dec"><b>Registrierung</b>Freie Selbstregistrierung mit Bestätigung der E-Mail-Adresse. Es gibt noch keine WordPress-Konten.</div>
+        <div class="dec"><b>Funktionen und Lizenzen</b>Keine Unterscheidung mehr nach Haupt- oder Ehrenamt. Im Profil werden die Funktionen im HBV angekreuzt (Mehrfachauswahl) sowie Trainer- und Schiedsrichterlizenz gewählt. Alle können alle Arten abrechnen.</div>
+        <div class="dec"><b>Eigenbeteiligungen</b>Bar eingenommene Eigenbeteiligungen der Kaderathlet/innen mindern die Abrechnung. Ist der Saldo negativ, wird der Betrag an den HBV überwiesen.</div>
+        <div class="dec"><b>Sondersätze</b>Die Geschäftsstelle legt individuell verhandelte Sätze an, etwa Schiedsrichterpauschalen bei Landesverbandsturnieren, mit Zeitraum, berechtigten Personen und Konto.</div>
+        <div class="dec"><b>Korrekturen</b>Die Geschäftsstelle kann eingereichte Abrechnungen in allen Werten ändern. Jede Änderung wird mit Grund protokolliert und auf dem PDF ausgewiesen.</div>
+        <div class="dec"><b>Schiedsrichter</b>Eigene Abrechnung für 5gegen5 (Spielleitungshonorar nach SRO § 20, Fahrtkosten nach § 21) und 3x3 (Stundensatz nach Tour Stop oder Qualifier, Einsatzzeit vor Ort).</div>
+        <div class="dec"><b>Staffelleitung</b>Eine Position je Staffel mit Liga, Jugend oder Senioren, Altersklasse und Zahl der Mannschaften. Landes- und Oberliga 10 €, Bezirksebene 5 € je Team.</div>
+        <div class="dec"><b>Kontierung</b>Jede Position wird einem Aufwandskonto aus dem Kontennachweis des Jahresabschlusses zugeordnet, teils automatisch.</div>
+        <div class="dec"><b>DATEV</b>Die Geschäftsstelle exportiert die Buchungssätze als Excel-Liste und als DATEV-CSV für den Import.</div>
+        <div class="dec"><b>Bezirke</b>Kassel, Gießen, Frankfurt, Darmstadt. Bezirksabrechnungen laufen ebenfalls zentral über die Geschäftsstelle.</div>
+        <div class="dec"><b>Unterschrift</b>Ein gesetzter Haken mit Zeitstempel ersetzt die Unterschrift.</div>
+        <div class="dec"><b>Belege</b>Bei jeder Position möglich, bei Auslagen Pflicht. Fotos und PDF-Seiten werden als Bild in die Abrechnung eingefügt, die Originale gehen als Anhang mit.</div>
+        <div class="dec"><b>Technik</b>Eigenes WordPress-Plugin auf dem vorhandenen Hosting.</div>
+      </div>
+    </section>
+
+    <section id="rollen">
+      <h2>Rollen</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>Rolle</th><th>Wer</th><th>Darf</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Abrechnende</strong></td><td>alle haupt- und ehrenamtlich Mitarbeitenden nach der Registrierung</td><td>Profil mit Funktionen und Lizenzen pflegen, alle Abrechnungsarten nutzen, eigenes Archiv einsehen. Pauschalen nach § 22 und der Fortbildungszuschuss erscheinen nur bei passender Funktion.</td></tr>
+          <tr><td><strong>Geschäftsstelle</strong></td><td>Geschäftsführung</td><td>alle Abrechnungen sehen, Status „ausgezahlt“ setzen, Nutzer verwalten, Sätze, Kostenstellen und Einstellungen pflegen</td></tr>
+        </tbody>
+      </table></div>
+      <p>Abrechnende sehen kein WordPress-Backend und keine Admin-Leiste. Das Portal läuft komplett auf der Seite <span class="mono">hbv-basketball.de/abrechnung</span>.</p>
+    </section>
+
+    <section id="ablauf">
+      <h2>Ablauf einer Abrechnung</h2>
+      <div class="flow">
+        <div class="step"><strong>Registrieren</strong>E-Mail bestätigen, Datenschutz akzeptieren</div>
+        <div class="step"><strong>Profil</strong>Adresse und Bankdaten einmalig hinterlegen</div>
+        <div class="step"><strong>Erfassen</strong>Kopfdaten und Positionen, das Tool rechnet nach den Sätzen</div>
+        <div class="step"><strong>Belege</strong>Fotos oder PDFs hochladen</div>
+        <div class="step"><strong>Bestätigen</strong>Vorschau prüfen, Haken als Unterschrift</div>
+        <div class="step"><strong>Versand</strong>PDF an rechnungen@, Kopie an die einreichende Person</div>
+      </div>
+      <p>Nach dem Versand ist die Abrechnung gesperrt. Korrekturen laufen über „Als Vorlage kopieren“ und eine neue Einreichung. Die Geschäftsstelle kann im Backend „ausgezahlt“ markieren. Diesen Status sehen auch die Abrechnenden.</p>
+      <h3>Automatische Hinweise</h3>
+      <ul>
+        <li><strong>Warnung, ohne zu blockieren:</strong> Maßnahme liegt länger als 6 Wochen zurück (§ 10 Abs. 3 FO). Auslagen stammen aus einem bereits abgeschlossenen Quartal (§ 12 Abs. 2 FO).</li>
+        <li><strong>Blockiert das Absenden:</strong> Profil unvollständig, ungültige IBAN, fehlender Pflichtbeleg, Höchstgrenze überschritten, Fortbildungszuschuss innerhalb von 2 Jahren schon bezogen, fehlender Haken.</li>
+      </ul>
+    </section>
+
+    <section id="seiten">
+      <h2>Seiten für Abrechnende</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>Seite</th><th>Inhalt</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Anmelden / Registrieren</strong></td><td>E-Mail und Passwort, Bestätigungslink, „Passwort vergessen“, Datenschutzinformation</td></tr>
+          <tr><td><strong>Mein Profil</strong></td><td>Vorname, Nachname, Straße, Hausnummer, PLZ, Ort, Telefon, E-Mail, Kontoinhaber/in, IBAN (mit Prüfung), BIC, Bezirk, Trainerlizenz, Schiedsrichterlizenz (keine, Anwärter/in, D, C, B, A, FIBA), Funktionen im HBV zum Ankreuzen: LTK, SRK, Landestrainer/in, Honorartrainer/in, Geschäftsstelle, Jugendausschuss, Finanzkommission, Finanzprüfungsausschuss, dazu die Funktionen mit Pauschale nach § 22 FO (Erweitertes Präsidium, SR-Referent/in, SR-Einsatzleitung, Staffelleitung)</td></tr>
+          <tr><td><strong>Meine Abrechnungen</strong></td><td>Nummer, Datum, Anlass, Betrag, Status. PDF erneut ansehen, als Vorlage kopieren</td></tr>
+          <tr><td><strong>Neue Abrechnung</strong></td><td>Kopfdaten (Abrechnung für HBV oder Bezirk, Anlass, Zeitraum, Aufwandskonto), Positionen mit Belegen und Konto, Vorschau, Absenden</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="positionen">
+      <h2>Positionsarten und Berechnung</h2>
+      <p>Alle Sätze sind im Backend pflegbar und haben ein Gültigkeitsdatum. Ändert sich ein Satz, rechnen ältere Positionen mit dem Satz, der an ihrem Datum galt.</p>
+      <h3>Reisekosten und Auslagen (alle)</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Art</th><th>Eingabe</th><th>Berechnung</th><th>Beleg</th><th>Grundlage</th></tr></thead>
+        <tbody>
+          <tr><td>PKW-Fahrt</td><td>Datum, Start, Ziel, km, Mitfahrende (Namen)</td><td>km × (0,30 € + 0,02 € je Mitfahrer/in)</td><td class="no">optional</td><td>§ 18 Abs. 2</td></tr>
+          <tr><td>Bahn / ÖPNV</td><td>Datum, Strecke, Betrag, Klasse</td><td>Betrag. 1. Klasse nur mit Angabe der Genehmigung durch VP Ressort II</td><td class="yes">ja</td><td>§ 18 Abs. 3–4</td></tr>
+          <tr><td>Tagegeld</td><td>Abreise und Rückkehr mit Uhrzeit, gestellte Mahlzeiten</td><td>Eintägig ab 8 h: 14 €. Mehrtägig: volle Zwischentage 28 €, An- und Abreisetag je 14 €, wenn an diesem Tag mindestens 8 h unterwegs. Abzug Frühstück 5,60 €, Mittag 11,20 €, Abend 11,20 €</td><td class="no">optional</td><td>§ 19</td></tr>
+          <tr><td>Übernachtung</td><td>Datum, Hotel, Nächte, Betrag, Frühstück enthalten</td><td>Betrag, bei Frühstück abzüglich 5 € je Nacht</td><td class="yes">ja</td><td>§ 20</td></tr>
+          <tr><td>Parken</td><td>Datum, Ort, Betrag</td><td>Betrag</td><td class="yes">ja</td><td>§ 12</td></tr>
+          <tr><td>Auslagen</td><td>Datum, Art aus Auswahlliste (Verpflegung, Unterkunft Gruppe, Hallenmiete, Material, Porto, Telefon/Internet, Eintritt/Gebühren, Sonstiges), Beschreibung, Betrag</td><td>Betrag</td><td class="yes">ja</td><td>§ 12 Abs. 1</td></tr>
+        </tbody>
+      </table></div>
+      <div class="note"><b>Bitte prüfen:</b> Beim Tagegeld für An- und Abreisetage haben wir „ab 8 Stunden“ wörtlich umgesetzt. Wer etwa um 18 Uhr anreist, bekommt für diesen Tag nichts. Soll der An- und Abreisetag bei Übernachtung immer 14 € bringen (wie im Steuerrecht), ist das eine kleine Änderung.</div>
+
+      <h3>Honorare</h3>
+      <p>Bei jedem Honorar kann angegeben werden, an wen es bar ausgezahlt wurde, etwa wenn die Landestrainerin den Assistenten beim Lehrgang direkt bezahlt. Dann ist die Quittung dieser Person Pflicht, und die Höchstgrenzen je Tag gelten je Person. Unter C wird der Kader aus einer Liste gewählt, unter F das Camp und die Rolle mit Lizenzstufe.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Bereich</th><th>Leistung</th><th class="num">Satz</th><th>Grenze / Regel</th></tr></thead>
+        <tbody>
+          <tr><td rowspan="8">A · SR-Aus- und -Fortbildung</td><td>Unterrichtsstunde (45 Min.)</td><td class="num">25,00 €</td><td>je UE</td></tr>
+          <tr><td>Spielbeobachtung (Sichtung)</td><td class="num">30,00 €</td><td>je Spiel</td></tr>
+          <tr><td>Prüfung SR-Lizenz</td><td class="num">30,00 €</td><td>je Prüfungsspiel</td></tr>
+          <tr><td>Coaching Bezirksebene</td><td class="num">30,00 €</td><td>je Spiel</td></tr>
+          <tr><td>Coaching überbezirklich ohne Video</td><td class="num">35,00 €</td><td>je Spiel</td></tr>
+          <tr><td>Coaching überbezirklich mit Video</td><td class="num">50,00 €</td><td>je Spiel</td></tr>
+          <tr><td>Ganztägige Maßnahme, Leitung</td><td class="num">250,00 €</td><td>je Tag</td></tr>
+          <tr><td>Ganztägige Maßnahme, Referent/in</td><td class="num">200,00 €</td><td>je Tag</td></tr>
+          <tr><td rowspan="2">B · Trainerausbildung</td><td>Referent/in</td><td class="num">25,00 €</td><td>je UE (45 Min.)</td></tr>
+          <tr><td>Prüfer/in</td><td class="num">20,00 €</td><td>je UE (45 Min.)</td></tr>
+          <tr><td rowspan="4">C · LK- und TSP-Kader</td><td>LK-Kader Assistent/in</td><td class="num">20,00 €</td><td>max. 5 UE je Tag</td></tr>
+          <tr><td>TSP-Kader Trainer/in</td><td class="num">15,00 €</td><td>max. 4 UE je Tag</td></tr>
+          <tr><td>TSP-Kader Vor- und Nachbereitung</td><td class="num">10,00 €</td><td>max. 1 UE je Tag</td></tr>
+          <tr><td>LV-Turnier / Bundesjugendlager</td><td class="num">100,00 €</td><td>je Tag (ab 6 UE)</td></tr>
+          <tr><td>D · Sonderveranstaltung</td><td>frei beschrieben</td><td class="num">bis 25,00 €</td><td>Name der zustimmenden Person (VP Finanzen) und Nachweis Pflicht</td></tr>
+          <tr><td>E · Fortbildungszuschuss</td><td>Lehr- und Trainerkommission</td><td class="num">100,00 €</td><td>nur mit Funktion LTK im Profil, einmal in 2 Jahren, Nachweis Pflicht, das Tool prüft frühere Bezüge</td></tr>
+          <tr><td rowspan="6">F · HBV-Camps</td><td>Leitung</td><td class="num">350,00 €</td><td rowspan="6">je Camp, Satz nach Trainerlizenz im Profil, plus Kost und Logis</td></tr>
+          <tr><td>A-Lizenz</td><td class="num">300,00 €</td></tr>
+          <tr><td>B-Lizenz</td><td class="num">250,00 €</td></tr>
+          <tr><td>C-Lizenz</td><td class="num">200,00 €</td></tr>
+          <tr><td>D-Lizenz</td><td class="num">150,00 €</td></tr>
+          <tr><td>ohne Lizenz</td><td class="num">0,00 €</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Pauschalen nach § 22 FO</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Funktion</th><th>Eingabe</th><th>Berechnung</th></tr></thead>
+        <tbody>
+          <tr><td>Erweitertes Präsidium</td><td>Quartal</td><td>30 € je vollem Monat, Abrechnung je Quartal</td></tr>
+          <tr><td>SR-Referent/in</td><td>Spielzeit, Monate</td><td>30 € je Monat</td></tr>
+          <tr><td>SR-Einsatzleitung</td><td>Spielzeit, Monate</td><td>25 € je Monat, höchstens 10 Monate</td></tr>
+          <tr><td>Staffelleitung</td><td>eigene Position je Staffel: Spielzeit, Jugend oder Senioren, Liga, Altersklasse (Jugend), Geschlecht, Bezeichnung der Staffel, Zahl der Mannschaften, alles über Auswahllisten außer Bezeichnung und Anzahl</td><td>Oberliga und Landesliga (Jugend und Senioren): 10 € je Team. Bezirksliga, Kreisliga und sonstige Bezirksstaffeln: 5 € je Team</td></tr>
+        </tbody>
+      </table></div>
+      <p>Welche Pauschalen angeboten werden, richtet sich nach den Funktionen im Profil. Erweitertes Präsidium und SR-Funktionen wählen den Zeitraum (Quartal oder Spielzeit) aus einer Liste.</p>
+      <h3>Einnahme Eigenbeteiligung</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Eingabe</th><th>Berechnung</th><th>Wirkung</th></tr></thead>
+        <tbody><tr><td>Kader (Auswahlliste), erster Lehrgangstag, Lehrgang, Anzahl Kaderathlet/innen, Anzahl Tage, Eigenbeteiligung je Person und Tag</td><td>Personen × Tage × Betrag</td><td>wird von den Ausgaben abgezogen. Ergibt sich ein negativer Saldo, zeigt das Tool „An den HBV zu überweisen“ mit Betrag, Bankverbindung des HBV und Abrechnungsnummer als Verwendungszweck</td></tr></tbody>
+      </table></div>
+      <p>Typischer Fall: Die Landestrainerin nimmt beim Lehrgang die Eigenbeteiligungen bar ein, bezahlt davon Verpflegung und den Assistenten und rechnet alles in einer Abrechnung ab. Eine Teilnehmerliste kann als Beleg angehängt werden.</p>
+    </section>
+
+    <section id="schiri">
+      <h2>Schiedsrichter</h2>
+      <p>Je Spiel oder Turniertag eine Position. Spielklassen, Turnierart und Anreise werden aus Listen gewählt, Sätze und Kilometergeld sind im Backend unter „Sätze“ pflegbar.</p>
+      <h3>5gegen5 (HBV-SRO §§ 20–22)</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Spielklasse</th><th class="num">Honorar je Spiel</th></tr></thead>
+        <tbody>
+          <tr><td>Jugendspiele auf Bezirksebene</td><td class="num">20,00 €</td></tr>
+          <tr><td>Bezirksliga Damen, Senioren-Kreisligen</td><td class="num">27,50 €</td></tr>
+          <tr><td>Landesliga Damen, Bezirksliga Herren</td><td class="num">35,00 €</td></tr>
+          <tr><td>Oberliga Damen, Landesliga Herren</td><td class="num">50,00 €</td></tr>
+          <tr><td>Oberliga Herren</td><td class="num">80,00 €</td></tr>
+          <tr><td>Senioren Ü35 / Ü40</td><td class="num">27,50 €</td></tr>
+          <tr><td>Jugend-Oberligen und -Landesligen, OL/LL-Qualifikation</td><td class="num">27,50 €</td></tr>
+          <tr><td>Hess. Jugendmeisterschaften, LL-Finalturniere, Jugend-Hessenpokal</td><td class="num">27,50 €</td></tr>
+          <tr><td>Senioren-Pokalspiel: Satz der Spielklasse des höherklassigen Teams</td><td class="num">höchstens 50,00 €</td></tr>
+        </tbody>
+      </table></div>
+      <ul>
+        <li><strong>Eingaben:</strong> Spieltag, Spielklasse, Heim- und Gastverein, Spielnummer (optional), Spielverlauf, verkürzte Spielzeit</li>
+        <li><strong>Verkürzte Spielzeit:</strong> Honorar 5 € weniger</li>
+        <li><strong>Spielverlauf (§ 22):</strong> Bei einem Ausfall, zu dem man einsatzbereit erschienen ist, gibt es Honorar und Fahrtkosten. Fällt bei einer Doppelansetzung das 2. Spiel aus, gibt es dafür kein Honorar. Fällt nur das 1. aus, gibt es Honorar für beide.</li>
+        <li><strong>Fahrtkosten (§ 21):</strong> PKW allein 0,30 €/km. Zwei Schiedsrichter in einem PKW: 0,32 €/km für die fahrende Person, keine Fahrtkosten für die mitfahrende. Bahn als Rückfahrkarte 2. Klasse inkl. Zuschläge und Nahverkehr, Parkgebühren. Für Bahn und Parken ist ein Beleg Pflicht. Bei Doppelansetzungen werden die Fahrtkosten nur beim ersten Spiel angegeben.</li>
+        <li><strong>Keine Tagegelder:</strong> Das Tool warnt, wenn eine Abrechnung mit Schiedsrichtereinsätzen ein Tagegeld enthält.</li>
+        <li><strong>Kontierung:</strong> Bezirksebene <span class="mono">6652 1–4</span> (Spielbetrieb des Bezirks), Landes- und Oberliga Senioren sowie Pokal <span class="mono">6850 3</span>, Jugend-OL/LL, Qualifikation und Meisterschaften <span class="mono">6850 1</span></li>
+      </ul>
+      <h3>3x3</h3>
+      <ul>
+        <li><strong>Eingaben:</strong> Datum, Tour Stop (Liste, von der Geschäftsstelle unter „Einstellungen“ gepflegt, oder freie Eingabe), Qualifier ja oder nein, Einsatzzeit vor Ort von–bis, Pausen</li>
+        <li><strong>Honorar:</strong> normaler Tour Stop 12 € je Stunde, Qualifier 14 € je Stunde. Die Einsatzzeit wird auf Viertelstunden gerundet.</li>
+        <li><strong>Fahrtkosten:</strong> wie bei 5gegen5</li>
+        <li><strong>Kontierung:</strong> <span class="mono">6850 5</span> Kosten Spielbetrieb 3x3 Hessentour</li>
+      </ul>
+      <div class="note"><b>Bitte klären:</b> Nach § 20 Abs. 4 SRO zahlt in der Regel der Heimverein das Spielleitungshonorar. Welche 5gegen5-Einsätze rechnet der HBV selbst ab, zum Beispiel Turniere und Meisterschaften? Gelten die SRO-Fahrtkosten auch im 3x3? Wie lauten die Tour Stops der Saison?</div>
+    </section>
+
+    <section id="pdf">
+      <h2>PDF und Versand</h2>
+      <h3>Aufbau des PDFs</h3>
+      <ul>
+        <li><strong>Kopf:</strong> HBV-Logo, Abrechnungsnummer (z. B. <span class="mono">2026-0042</span>), Einreichungsdatum</li>
+        <li><strong>Absender:</strong> Name, Adresse, Telefon, E-Mail, Status (haupt- oder ehrenamtlich)</li>
+        <li><strong>Abrechnung für:</strong> HBV oder Bezirk, Anlass, Zeitraum, Aufwandskonto</li>
+        <li><strong>Positionen:</strong> gruppiert nach Art, mit Konto je Position, Zwischensummen und Gesamtsumme</li>
+        <li><strong>Kontierung:</strong> Summe je Aufwandskonto</li>
+        <li><strong>Bankverbindung</strong> für die Auszahlung</li>
+        <li><strong>Erklärung:</strong> „Ich versichere die Richtigkeit und Vollständigkeit der Angaben.“ mit Zeitstempel des Hakens</li>
+        <li><strong>Ab Seite 2:</strong> alle Belege als Bild. Fotos werden verkleinert, von PDF-Belegen werden bis zu 5 Seiten als Bild eingefügt.</li>
+      </ul>
+      <h3>E-Mail</h3>
+      <div class="tbl"><table>
+        <tbody>
+          <tr><th>An</th><td class="mono">rechnungen@hbv-basketball.de</td></tr>
+          <tr><th>Kopie</th><td>einreichende Person</td></tr>
+          <tr><th>Betreff</th><td class="mono">Abrechnung 2026-0042 – Nachname, Vorname – Bezirk Gießen</td></tr>
+          <tr><th>Anhänge</th><td>Abrechnungs-PDF mit eingebetteten Belegen, dazu alle Originalbelege (Fotos und PDFs) als einzelne Dateien. Gesamtgröße höchstens 15 MB</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="kontierung">
+      <h2>Kontierung und DATEV-Export</h2>
+      <p>Grundlage ist der Kontennachweis zur G.u.V. aus dem Jahresabschluss 2025 (vorläufig). Übernommen sind die Aufwandskonten, die für Abrechnungen in Frage kommen, gegliedert nach Bereichen. Die Geschäftsstelle pflegt die Liste im Backend unter „Kontenplan“.</p>
+      <h3>Wie eine Position ihr Konto bekommt</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Positionsart</th><th>Vorschlag</th></tr></thead>
+        <tbody>
+          <tr><td>Reisekosten und Auslagen</td><td>Aufwandskonto der Abrechnung. Es ist mit dem Standardkonto der Person vorbelegt, das die Geschäftsstelle hinterlegt.</td></tr>
+          <tr><td>Honorar A (Schiedsrichter)</td><td>Abrechnung für einen Bezirk: <span class="mono">6303 1–4</span> SR-Ausbildung des Bezirks, sonst <span class="mono">6303 5</span> SR-Fortbildung/Coaching</td></tr>
+          <tr><td>Honorar B (Trainerausbildung)</td><td><span class="mono">6303 8</span> Kosten Trainerausbildung</td></tr>
+          <tr><td>Honorar C (Kader)</td><td>nach gewähltem Kader: LK männlich <span class="mono">6301 1</span>, LK weiblich <span class="mono">6301 5</span>, 3x3 <span class="mono">6302 1</span>, E-Kader <span class="mono">6301 8</span>, TSP <span class="mono">6302 8</span>, BJL <span class="mono">6301 9</span>. Turniertag: <span class="mono">6301 9</span></td></tr>
+          <tr><td>Einnahme Eigenbeteiligung</td><td>Ertragskonto nach Kader: LK männlich, E-Kader und TSP <span class="mono">4107 1</span>, LK weiblich <span class="mono">4107 3</span>, 3x3 <span class="mono">4107 5</span>, BJL/Nominierung <span class="mono">4107 8</span></td></tr>
+          <tr><td>Fortbildungszuschuss (E)</td><td><span class="mono">6303 9</span> Kosten Trainerfortbildung</td></tr>
+          <tr><td>Camp (F)</td><td>nach gewähltem Camp <span class="mono">6304 1–6</span></td></tr>
+          <tr><td>Schiedsrichter 5gegen5 / 3x3</td><td>siehe Abschnitt Schiedsrichter</td></tr>
+          <tr><td>Pauschalen</td><td>SR-Referent/in <span class="mono">6303 5</span>, SR-Einsatzleitung <span class="mono">6850 8</span>, Staffelleitung Bezirksebene <span class="mono">6652 1–4</span> je Bezirk, Landes-/Oberliga Senioren <span class="mono">6850 3</span>, Jugend <span class="mono">6850 1</span>, Erweitertes Präsidium: Konto der Abrechnung</td></tr>
+        </tbody>
+      </table></div>
+      <p>Abrechnende können den Vorschlag je Position ändern. Die Geschäftsstelle prüft und korrigiert die Kontierung im Backend und hakt sie als geprüft ab.</p>
+      <h3>DATEV-Export</h3>
+      <ul>
+        <li><strong>Auswahl:</strong> Eingangszeitraum, nur noch nicht exportierte Abrechnungen, wahlweise je Abrechnung und Konto zusammengefasst</li>
+        <li><strong>Buchungssatz:</strong> Umsatz, Soll (Ausgaben) oder Haben (Eigenbeteiligungen), Aufwands- bzw. Ertragskonto, Gegenkonto (Standard <span class="mono">3310 0</span> Verbindl. ggü. Vereinen und Dritten), Belegdatum, Abrechnungsnummer als Belegfeld 1, Buchungstext mit Name</li>
+        <li><strong>Excel-Datei:</strong> Blatt „Buchungsstapel“ mit den DATEV-Spaltennamen und Blatt „Übersicht“ mit Namen und Kontobezeichnungen</li>
+        <li><strong>DATEV-CSV:</strong> Buchungsstapel im DATEV-Format (EXTF, Windows-Zeichensatz) für den direkten Import</li>
+        <li><strong>Als exportiert markieren:</strong> verhindert doppelte Buchungen</li>
+      </ul>
+      <div class="note"><b>Mit dem Steuerbüro klären:</b> Sachkontenlänge (angenommen fünfstellig, „6303 1“ = 63031), Gegenkonto oder eigene Kreditorenkonten je Person, Berater- und Mandantennummer, Buchung bei Eingang oder erst bei Zahlung, Zuordnung der Ertragskonten für Eigenbeteiligungen von E-Kader und TSP, Einstufung der Ü35/Ü40-Runden bei der Staffelleitung. Die DATEV-CSV einmal probeweise einlesen lassen.</div>
+    </section>
+
+    <section id="backend">
+      <h2>Backend für die Geschäftsstelle</h2>
+      <p>Eigener Menüpunkt „HBV Abrechnung“ im WordPress-Backend:</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Bereich</th><th>Funktion</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Abrechnungen</strong></td><td>alle Abrechnungen mit Filter nach Zeitraum, HBV oder Bezirk, Person und Status. PDF ansehen, Abrechnung korrigieren, Kontierung prüfen und ändern, Status „ausgezahlt“ setzen, DATEV-Status sehen</td></tr>
+          <tr><td><strong>DATEV-Export</strong></td><td>Buchungssätze auswählen, als Excel oder DATEV-CSV herunterladen, als exportiert markieren</tr>
+          <tr><td><strong>Nutzer</strong></td><td>Liste aller Registrierten, Status korrigieren, Standardkonto hinterlegen, Konto sperren</td></tr>
+          <tr><td><strong>Sondersätze</strong></td><td>individuell verhandelte Sätze anlegen, bearbeiten, aktivieren oder deaktivieren</td></tr>
+          <tr><td><strong>Sätze</strong></td><td>alle Honorare und Reisekostensätze, neuer Satz mit Gültig-ab-Datum</td></tr>
+          <tr><td><strong>Kontenplan</strong></td><td>Aufwandskonten pflegen, aktivieren oder ausblenden, neue Konten anlegen</td></tr>
+          <tr><td><strong>Einstellungen</strong></td><td>Empfängeradresse, Bezirke, Fristen, Aufbewahrungsdauer</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="sondersaetze">
+      <h2>Sondersätze</h2>
+      <p>Für Vergütungen, die nicht in der Honorarrichtlinie oder der SRO stehen, sondern einzeln verhandelt werden, legt die Geschäftsstelle im Backend unter „Sondersätze“ eigene Sätze an. Beispiele: Schiedsrichterpauschalen bei Landesverbandsturnieren, Pauschalen für Referent/innen einer bestimmten Fortbildung.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Angabe</th><th>Bedeutung</th></tr></thead>
+        <tbody>
+          <tr><td>Bezeichnung und Bereich</td><td>so erscheint der Satz in der Auswahlliste, z. B. „SR-Pauschale LV-Turnier U16 Gießen“</td></tr>
+          <tr><td>Betrag und Einheit</td><td>pauschal, je Tag, je Spiel, je Stunde, je UE oder je Einsatz</td></tr>
+          <tr><td>Gültig von / bis</td><td>Positionen außerhalb des Zeitraums werden als Fehler angezeigt</td></tr>
+          <tr><td>Gilt für</td><td>alle oder nur ausgewählte Personen</td></tr>
+          <tr><td>Aufwandskonto</td><td>wird bei der Position automatisch vorgeschlagen</td></tr>
+          <tr><td>Fahrtkosten zusätzlich</td><td>wenn angehakt, kann die Anreise wie bei Schiedsrichtern abgerechnet werden</td></tr>
+          <tr><td>Vereinbarung / Notiz</td><td>interne Notiz, z. B. mit wem und wann der Satz vereinbart wurde</td></tr>
+        </tbody>
+      </table></div>
+      <p>Abrechnende sehen die Positionsart „Vereinbarter Sondersatz“ nur, wenn mindestens ein aktiver Sondersatz für sie freigegeben ist. Wurde ein Sondersatz schon in eingereichten Abrechnungen verwendet, lassen sich Betrag und Einheit nicht mehr ändern, damit alte Abrechnungen stimmen. Für einen neuen Betrag wird ein neuer Sondersatz angelegt.</p>
+    </section>
+
+    <section id="korrektur">
+      <h2>Korrekturen durch die Geschäftsstelle</h2>
+      <p>Über „Bearbeiten“ in der Abrechnungsliste öffnet die Geschäftsstelle eine eingereichte Abrechnung. Geändert werden kann jeder Wert, mit denselben Eingabemasken wie beim Erfassen. Zum Beispiel:</p>
+      <ul>
+        <li>Kilometer bei Fahrten und Schiedsrichtereinsätzen</li>
+        <li>Zahl der Mannschaften je Staffel bei der Staffelleitung</li>
+        <li>Einsatzzeit vor Ort bei 3x3-Schiedsrichtern</li>
+        <li>Unterrichtseinheiten bei Referent/innen in der Trainer- und Schiedsrichterausbildung</li>
+        <li>Kopfdaten (Abrechnung für, Zeitraum, Anlass, Aufwandskonto), Belege, Konto je Position, Positionen hinzufügen oder löschen</li>
+      </ul>
+      <h3>Nachvollziehbarkeit</h3>
+      <ul>
+        <li><strong>Grund:</strong> Vor jeder Änderung muss ein Grund eingetragen sein.</li>
+        <li><strong>Protokoll:</strong> Jede Änderung wird mit Zeitpunkt, Bearbeiter/in, altem und neuem Wert, Grund und Summe vorher/nachher gespeichert.</li>
+        <li><strong>Neuberechnung:</strong> Betrag und Kontierung werden sofort mit den gültigen Sätzen neu berechnet. Die Prüfungen laufen weiter, die Geschäftsstelle kann aber trotz Hinweisen speichern.</li>
+        <li><strong>PDF:</strong> Die korrigierte Abrechnung trägt den Vermerk „korrigiert“, den eingereichten und den korrigierten Betrag und die Liste aller Korrekturen.</li>
+        <li><strong>Benachrichtigung:</strong> „Korrigierte Abrechnung senden“ schickt das PDF mit allen Änderungen an die einreichende Person, mit Kopie an rechnungen@hbv-basketball.de.</li>
+        <li><strong>Sichtbar für Abrechnende:</strong> In „Meine Abrechnungen“ erscheint die Abrechnung als „korrigiert“.</li>
+        <li><strong>DATEV:</strong> Wird eine schon exportierte Abrechnung geändert, erscheint sie mit „nach Export geändert“ und der Differenz, die in DATEV nachzubuchen ist.</li>
+      </ul>
+    </section>
+
+    <section id="daten">
+      <h2>Datenmodell</h2>
+      <p>Eigene Datenbanktabellen, unabhängig von Beiträgen und Seiten der Homepage.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Tabelle</th><th>Inhalt</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">hbv_profile</td><td>Stammdaten je Konto. Adresse, IBAN und BIC verschlüsselt. Bezirk, Funktionen (Mehrfachauswahl), Trainerlizenz, Schiedsrichterlizenz, Standard-Aufwandskonto, Datenschutz-Zustimmung</td></tr>
+          <tr><td class="mono">hbv_claims</td><td>Abrechnung: Nummer, Person, Abrechnung für, Anlass, Zeitraum, Aufwandskonto, Summe, eingereichte Summe, Status, Versandzeitpunkt, Kontierung geprüft, DATEV-Export am, nach Export geändert, Kopie der Stammdaten</td></tr>
+          <tr><td class="mono">hbv_claim_log</td><td>Änderungsprotokoll: Abrechnung, Zeitpunkt, Bearbeiter/in, Grund, Änderungen alt → neu, Summe vorher und nachher</td></tr>
+          <tr><td class="mono">hbv_claim_items</td><td>Positionen: Art, Datum, Beschreibung, Menge, Satz, Betrag, Detailangaben, Aufwandskonto</td></tr>
+          <tr><td class="mono">hbv_receipts</td><td>Belege: Originaldatei im geschützten Ordner, daraus erzeugte Seitenbilder, Typ, Größe, zugehörige Position</td></tr>
+          <tr><td class="mono">hbv_rates</td><td>Sätze mit Code, Bezeichnung, Betrag, Höchstmenge, „nur Ehrenamt“, gültig ab</td></tr>
+          <tr><td class="mono">hbv_special_rates</td><td>Sondersätze: Bezeichnung, Bereich, Betrag, Einheit, gültig von/bis, berechtigte Personen, Konto, Fahrtkosten ja/nein, Notiz, aktiv</td></tr>
+          <tr><td class="mono">hbv_accounts</td><td>Aufwandskonten mit Nummer, Bezeichnung, Bereich, aktiv</td></tr>
+        </tbody>
+      </table></div>
+      <p>Die Kopie der Stammdaten in jeder Abrechnung sorgt dafür, dass alte PDFs unverändert bleiben, auch wenn jemand später Adresse oder Konto ändert.</p>
+    </section>
+
+    <section id="sicherheit">
+      <h2>Sicherheit und Datenschutz</h2>
+      <ul>
+        <li><strong>Verschlüsselung:</strong> IBAN, BIC und Adressdaten liegen verschlüsselt in der Datenbank (libsodium). Der Schlüssel steht in <span class="mono">wp-config.php</span>, nicht in der Datenbank.</li>
+        <li><strong>Belege:</strong> Sie liegen in einem geschützten Ordner und werden nur über das Plugin mit Berechtigungsprüfung ausgeliefert.</li>
+        <li><strong>Nur eigene Daten:</strong> Jede Anfrage prüft, ob die Abrechnung zum angemeldeten Konto gehört.</li>
+        <li><strong>Anmeldung:</strong> Zwei-Faktor-Anmeldung über das vorhandene Wordfence, Pflicht für die Geschäftsstelle, optional für alle anderen. Schutz vor Massenregistrierung durch E-Mail-Bestätigung und Begrenzung der Versuche.</li>
+        <li><strong>Datenschutzinformation</strong> bei der Registrierung. Konten können gelöscht werden, versendete Abrechnungen bleiben für die Aufbewahrungspflicht erhalten.</li>
+      </ul>
+    </section>
+
+    <section id="vorbereitung">
+      <h2>Vor dem Start auf der Homepage</h2>
+      <ul class="check">
+        <li>Plugins mit bekannten Schwachstellen aktualisieren oder entfernen: WP Rocket (3.6.4), WPBakery Page Builder, Ninja Forms File Uploads, Ninja Forms Layout &amp; Styles, Slide Anything</li>
+        <li>WP Mail SMTP installieren und mit einem HBV-Postfach verbinden, damit die Mails zuverlässig ankommen</li>
+        <li>In WordPress „Jeder kann sich registrieren“ aktivieren. Das Plugin setzt die Standardrolle auf „Abrechnende/r“.</li>
+        <li>Schlüssel für die Verschlüsselung in <span class="mono">wp-config.php</span> eintragen. Das Plugin erzeugt ihn und zeigt die Zeile an.</li>
+        <li>Seite „Abrechnung“ anlegen und den Shortcode <span class="mono">[hbv_abrechnung]</span> einfügen</li>
+        <li>Abrechnungsseite in WP Rocket vom Caching ausnehmen (das Plugin trägt das selbst ein, bitte prüfen)</li>
+        <li>Vollständiges Backup der Website vor der Installation</li>
+      </ul>
+      <h3>Testen</h3>
+      <p>Es gibt einen klickbaren Mockup als unabhängige Testumgebung im Browser. Für das echte Plugin empfehle ich zusätzlich WordPress Playground: Eine vollständige WordPress-Installation läuft dabei im Browser, und das Plugin wird als ZIP-Datei eingespielt. Das braucht kein Hosting und berührt die Homepage nicht.</p>
+    </section>
+
+    <section id="stufen">
+      <h2>Ausbaustufen</h2>
+      <div class="phases">
+        <div class="phase">
+          <h3>Version 1</h3>
+          <ul>
+            <li>Registrierung, Anmeldung, Profil</li>
+            <li>alle Positionsarten aus diesem Plan</li>
+            <li>PDF mit Logo und Belegen, Mailversand</li>
+            <li>Archiv „Meine Abrechnungen“</li>
+            <li>Kontierung je Position und DATEV-Export</li>
+            <li>Backend: Abrechnungen, DATEV, Nutzer, Sätze, Kontenplan, Einstellungen</li>
+          </ul>
+        </div>
+        <div class="phase">
+          <h3>Später</h3>
+          <ul>
+            <li>automatische Kilometerberechnung</li>
+            <li>Jahressummen für Übungsleiter- und Ehrenamtspauschale</li>
+            <li>eigene Kreditorenkonten je Person im DATEV-Export</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <footer>Grundlagen: HBV-Finanzordnung (VT Alsfeld, Mai 2024), HBV-Honorarrichtlinien (Präsidiumsbeschluss 13.03.2023), Kontennachweis zum Jahresabschluss 2025 (vorläufig). Abweichend von § 12 Abs. 2 FO erfolgt die Prüfung zentral durch die Geschäftsführung.</footer>
+  </main>
+</div>

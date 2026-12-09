@@ -1,0 +1,14 @@
+# Zugangsdaten und lokale Dateien nie ins Repository
+.env
+.env.*
+*.local
+supabase/.temp/
+supabase/.branches/
+.claude/
+node_modules/
+Thumbs.db
+desktop.ini
+
+# Andere Projekte im selben Ordner, nicht Teil des Abrechnungsportals
+rechnungsabruf/
+weiterberechnung/

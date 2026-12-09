@@ -1,0 +1,1170 @@
+<meta charset="utf-8">
+<title>HBV-Abrechnung Testumgebung</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<style>
+/* Layout: app shell with top bar, side navigation (tabs on phones), working area; modals for position editor and PDF preview */
+:root{
+  --bg:#f6f4f1; --surface:#ffffff; --fg:#1f1d1a; --muted:#6b645b; --line:#e3ddd4; --field:#ffffff;
+  --accent:#d9660a; --accent-fg:#ffffff; --accent-soft:#fdeedd;
+  --ok:#2f7d4f; --ok-soft:#e3f3e8; --warn:#9a5800; --warn-soft:#fff2d6; --err:#b3261e; --err-soft:#fde7e5;
+  --paper:#ffffff; --ink:#1a1a1a; --ink-muted:#555555; --ink-line:#d6d6d6; --scrim:rgba(20,16,12,.55);
+  --display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#161412; --surface:#211e1b; --fg:#efe9e2; --muted:#a69d92; --line:#36312b; --field:#1a1816;
+  --accent:#f08a32; --accent-fg:#1b1108; --accent-soft:#3a2614;
+  --ok:#6cc08f; --ok-soft:#173222; --warn:#f0b35a; --warn-soft:#3a2c14; --err:#ff8a80; --err-soft:#3d1a17; --scrim:rgba(0,0,0,.7); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#161412; --surface:#211e1b; --fg:#efe9e2; --muted:#a69d92; --line:#36312b; --field:#1a1816;
+  --accent:#f08a32; --accent-fg:#1b1108; --accent-soft:#3a2614;
+  --ok:#6cc08f; --ok-soft:#173222; --warn:#f0b35a; --warn-soft:#3a2c14; --err:#ff8a80; --err-soft:#3d1a17; --scrim:rgba(0,0,0,.7); color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15.5px;line-height:1.5}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.demo{background:var(--accent-soft);font-size:13.5px}
+.demo .in{max-width:1240px;margin:0 auto;padding-block:7px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.top{background:var(--surface);border-bottom:1px solid var(--line)}
+.top .in{max-width:1240px;margin:0 auto;padding-block:10px;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.brand{display:flex;gap:12px;align-items:center;min-width:0}
+.brand img{width:44px;height:44px;border-radius:50%;flex:none}
+.brand b{font-family:var(--display);font-size:22px;font-weight:700;letter-spacing:.01em;line-height:1}
+.brand small{display:block;color:var(--muted);font-size:13px}
+.who{display:flex;gap:10px;align-items:center;font-size:14px;flex-wrap:wrap}
+.shell{max-width:1240px;margin:0 auto;padding-block:24px 64px;display:grid;grid-template-columns:210px minmax(0,1fr);gap:28px}
+@media (max-width:820px){.shell{grid-template-columns:minmax(0,1fr);gap:16px;padding-block:14px 48px}}
+nav.side{display:flex;flex-direction:column;gap:2px;align-self:start}
+@media (max-width:820px){nav.side{flex-direction:row;overflow-x:auto;border-bottom:1px solid var(--line)}}
+nav.side button{all:unset;cursor:pointer;padding:9px 12px;border-radius:6px;color:var(--muted);font-weight:500;white-space:nowrap}
+nav.side button:hover{color:var(--fg);background:var(--surface)}
+nav.side button[aria-current="page"]{color:var(--fg);background:var(--surface);box-shadow:inset 3px 0 0 var(--accent)}
+@media (max-width:820px){nav.side button[aria-current="page"]{box-shadow:inset 0 -3px 0 var(--accent);background:none}}
+nav.side button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+main{min-width:0}
+h1{font-family:var(--display);font-weight:700;font-size:32px;line-height:1.1;margin:0 0 4px;text-wrap:balance}
+h2{font-family:var(--display);font-weight:700;font-size:22px;margin:0 0 10px}
+h3{font-size:15px;font-weight:600;margin:0 0 8px}
+p{margin:0 0 10px;max-width:70ch}
+.sub{color:var(--muted);margin-bottom:18px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px}
+.stack{display:flex;flex-direction:column;gap:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 14px}
+.fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fld>span{font-size:13px;font-weight:600;color:var(--muted)}
+.fld.wide,.chk.wide{grid-column:1/-1}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-width:0}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--accent);margin:2px 0 0}
+.chk{display:flex;gap:9px;align-items:flex-start;cursor:pointer}
+.btn{font:inherit;font-weight:600;cursor:pointer;border-radius:6px;padding:8px 14px;border:1px solid var(--line);background:var(--surface);color:var(--fg);white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.small{padding:4px 10px;font-size:13.5px}
+.btn.link{border:none;background:none;padding:4px 6px;color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.btn.danger{color:var(--err)}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);background:var(--bg);white-space:nowrap}
+tr:last-child td{border-bottom:none}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tfoot td{font-weight:600}
+.pill{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.pill.draft{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
+.pill.sent{background:var(--accent-soft);color:var(--fg)}
+.pill.paid{background:var(--ok-soft);color:var(--ok)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.err{background:var(--err-soft);color:var(--err)}
+.msg{border-radius:8px;padding:10px 14px;font-size:14.5px}
+.msg ul{margin:4px 0 0;padding-left:18px}
+.msg.err{background:var(--err-soft);color:var(--err)}
+.msg.warn{background:var(--warn-soft);color:var(--warn)}
+.msg.ok{background:var(--ok-soft);color:var(--ok)}
+.msg.info{background:var(--accent-soft);color:var(--fg)}
+.muted{color:var(--muted)}
+.mono{font-family:var(--mono);font-size:13px}
+.auth{max-width:440px;margin:24px auto}
+.auth .card{padding:24px}
+.demo-acc{display:grid;gap:8px;margin-top:6px}
+.demo-acc button{text-align:left}
+.total{font-family:var(--display);font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+@media (max-width:980px){.split{grid-template-columns:minmax(0,1fr)}}
+.sticky{position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px)}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+/* modal */
+.scrim{position:fixed;inset:0;background:var(--scrim);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;z-index:20;padding-top:calc(env(safe-area-inset-top,0px) + 24px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 24px);padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+.modal{background:var(--surface);border-radius:12px;width:min(880px,100%);padding:22px;display:flex;flex-direction:column;gap:16px}
+.modal header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.calc{background:var(--bg);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.calc .amt{font-family:var(--display);font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.rcpts{display:flex;flex-wrap:wrap;gap:8px}
+.rcpt{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:6px;padding:4px 6px 4px 4px;font-size:13.5px;max-width:100%}
+.rcpt img{width:34px;height:34px;object-fit:cover;border-radius:4px}
+.rcpt .ic{width:34px;height:34px;border-radius:4px;background:var(--accent-soft);display:grid;place-items:center;font-size:11px;font-weight:700}
+.rcpt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}
+/* paper (PDF preview) — deliberately white paper in both themes */
+.papers{display:flex;flex-direction:column;gap:18px;align-items:center;width:min(820px,100%)}
+.paper{background:var(--paper);color:var(--ink);width:100%;padding:44px 48px;border-radius:3px;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:13px;line-height:1.45;position:relative;overflow:hidden}
+@media (max-width:600px){.paper{padding:22px 18px;font-size:12px}}
+.paper .ph{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;border-bottom:2px solid var(--accent);padding-bottom:14px;margin-bottom:16px}
+.paper .ph img{width:70px;height:70px}
+.paper h4{font-family:var(--display);font-size:24px;margin:0;font-weight:700}
+.paper .cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:16px}
+@media (max-width:600px){.paper .cols{grid-template-columns:1fr}}
+.paper .lbl{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-muted);font-weight:600}
+.paper table{font-size:12px}
+.paper th{background:none;color:var(--ink-muted);border-bottom:1px solid var(--ink);font-size:10.5px}
+.paper td{border-bottom:1px solid var(--ink-line);padding:6px 8px}
+.paper th{padding:6px 8px}
+.paper .grp td{font-weight:700;background:none;border-bottom:1px solid var(--ink-line);padding-top:12px}
+.paper .sum td{font-weight:700;border-top:2px solid var(--ink);border-bottom:none;font-size:14px}
+.paper .foot{margin-top:22px;font-size:10.5px;color:var(--ink-muted);border-top:1px solid var(--ink-line);padding-top:8px;display:flex;justify-content:space-between;gap:10px}
+.paper .wm{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%) rotate(-24deg);font-family:var(--display);font-size:90px;font-weight:700;color:rgba(217,102,10,.12);pointer-events:none;white-space:nowrap}
+.paper .beleg img{display:block;max-width:100%;max-height:900px;margin:12px auto 0;border:1px solid var(--ink-line)}
+.mail{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.mail .mh{background:var(--bg);padding:12px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:14px}
+.mail .mh b{color:var(--muted);font-weight:600}
+.mail .mb{padding:16px;white-space:pre-line;font-size:14.5px}
+.att{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 16px}
+.att span{border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:13px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 20px);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:40;font-size:14.5px;max-width:calc(100% - 32px)}
+@media (prefers-reduced-motion:no-preference){.toast{animation:up .2s ease-out}@keyframes up{from{transform:translate(-50%,8px);opacity:0}}}
+</style>
+
+<div id="app"></div>
+<div id="layer"></div>
+<div id="toast" class="toast" hidden></div>
+
+<script>
+"use strict";
+const KEY='hbv-abrechnung-mockup-v6';
+const LOGO='hbv-logo.jpg';
+const BEZIRKE=['Kassel','Gießen','Frankfurt','Darmstadt'];
+const FUNKTIONEN_22={erwpraes:'Erweitertes Präsidium',srref:'SR-Referent/in',sreinsatz:'SR-Einsatzleitung',staffel:'Staffelleitung'};
+const FUNKTIONEN_WEITERE={ltk:'Lehr- und Trainerkommission (LTK)',srk:'Schiedsrichterkommission (SRK)',landestrainer:'Landestrainer/in',honorartrainer:'Honorartrainer/in',
+  geschaeftsstelle:'Geschäftsstelle',jugendausschuss:'Jugendausschuss',finanzkommission:'Finanzkommission',finanzpruefung:'Finanzprüfungsausschuss'};
+const FUNKTIONEN={...FUNKTIONEN_22,...FUNKTIONEN_WEITERE};
+const funktionenText=fs=>(fs||[]).map(f=>FUNKTIONEN[f]).filter(Boolean).join(', ');
+const LIZENZEN={'':'keine Lizenz',A:'A-Lizenz',B:'B-Lizenz',C:'C-Lizenz',D:'D-Lizenz'};
+const SR_LIZENZEN={'':'keine Lizenz',anw:'SR-Anwärter/in',D:'D-Lizenz',C:'C-Lizenz',B:'B-Lizenz',A:'A-Lizenz',FIBA:'FIBA-Lizenz'};
+const GROUPS={reise:'Reisekosten und Auslagen',sr:'Schiedsrichtereinsätze',honorar:'Honorare',pauschale:'Pauschalen',einnahme:'Einnahmen (Eigenbeteiligungen)'};
+/* Kader: [Schlüssel, Bezeichnung, Aufwandskonto, Ertragskonto Eigenbeteiligung] */
+/* Schiedsrichter 5gegen5 (HBV-SRO § 20): [Schlüssel, Spielklasse, Satz-Code, Ebene für die Kontierung] */
+const SR5=[['JB','Jugendspiele auf Bezirksebene','SR_JB','bezirk'],['BLD','Bezirksliga Damen','SR_BLD','bezirk'],['KLS','Senioren-Kreisliga','SR_BLD','bezirk'],
+  ['BLH','Bezirksliga Herren','SR_LLD','bezirk'],['LLD','Landesliga Damen','SR_LLD','senior'],['OLD','Oberliga Damen','SR_OLD','senior'],['LLH','Landesliga Herren','SR_OLD','senior'],
+  ['OLH','Oberliga Herren','SR_OLH','senior'],['UE','Senioren Ü35 / Ü40','SR_UE','bezirk'],['JOL','Jugend-Oberliga / Jugend-Landesliga','SR_JOL','jugend'],
+  ['QUAL','OL/LL-Qualifikation','SR_JOL','jugend'],['HJM','Hessische Jugendmeisterschaften','SR_HM','jugend'],['LLF','LL-Finalturnier','SR_HM','jugend'],
+  ['JHP','Jugend-Hessenpokal','SR_HM','jugend'],['POKAL','Senioren-Pokalspiel','','senior']];
+const sr5Of=k=>SR5.find(x=>x[0]===k)||SR5[0];
+/* Individuell vereinbarte Sondersätze der Geschäftsstelle */
+const S_EINHEIT=[['pauschal','pauschal'],['tag','je Tag'],['spiel','je Spiel'],['stunde','je Stunde'],['ue','je UE'],['einsatz','je Einsatz']];
+const S_BEREICH=['Schiedsrichter','Trainer und Lehrwesen','Leistungssport / Kader','Spielbetrieb','Veranstaltungen','Sonstiges'];
+const einheitTxt=e=>(S_EINHEIT.find(x=>x[0]===e)||S_EINHEIT[0])[1];
+const sonderOf=id=>(state.specials||[]).find(x=>x.id===id);
+const sonderFor=u=>(state.specials||[]).filter(x=>x.aktiv&&(!x.personen||!x.personen.length||x.personen.includes(u.id)));
+const sonderUsed=id=>state.claims.some(c=>c.status!=='entwurf'&&c.items.some(i=>i.type==='sonder'&&i.data.satz===id));
+const ANREISE=()=>[['pkw',`PKW allein (${eur(R('SR_KM'))} je km)`],['pkw2',`PKW mit zweitem Schiedsrichter, ich bin gefahren (${eur(R('SR_KM2'))} je km)`],
+  ['mit','Beim anderen Schiedsrichter mitgefahren (keine Fahrtkosten)'],['bahn','Bahn / ÖPNV (Rückfahrkarte 2. Klasse)'],['keine','Keine Fahrtkosten (z. B. schon beim 1. Spiel abgerechnet)']];
+const FAHRT_FIELDS=[{k:'anreise',l:'Anreise',t:'select',o:ANREISE,wide:true},
+  {k:'km',l:'Gefahrene Kilometer (hin und zurück)',t:'number',step:'1',show:d=>['pkw','pkw2'].includes(d.anreise||'pkw')},
+  {k:'mitsr',l:'Name des mitfahrenden Schiedsrichters',t:'text',show:d=>d.anreise==='pkw2'},
+  {k:'parken',l:'Parkgebühren in €',t:'number',step:'0.01',opt:true,show:d=>['pkw','pkw2'].includes(d.anreise||'pkw')},
+  {k:'bahn',l:'Fahrpreis in € (inkl. Zuschläge und Nahverkehr)',t:'number',step:'0.01',show:d=>d.anreise==='bahn'}];
+function srFahrt(d,it){const a=d.anreise||'pkw',dt=d.date,errors=[];let amount=0,detail='';
+  if(a==='pkw'||a==='pkw2'){const km=num(d.km),s=R(a==='pkw'?'SR_KM':'SR_KM2',dt),pk=num(d.parken);amount=km*s+pk;
+    detail=`Fahrt ${fmtN(km)} km × ${eur(s)}`+(pk?` + Parken ${eur(pk)}`:'');if(pk&&!(it.receipts||[]).length)errors.push('Bitte den Parkbeleg hochladen.')}
+  else if(a==='bahn'){amount=num(d.bahn);detail=`Bahn ${eur(amount)}`;if(!(it.receipts||[]).length)errors.push('Bitte das Bahnticket hochladen.')}
+  else if(a==='mit')detail='mitgefahren, keine Fahrtkosten (§ 21 Abs. 2 SRO)';
+  else detail='ohne Fahrtkosten';
+  return{amount,detail,errors}}
+function minutes(t){const [h,m]=String(t||'').split(':').map(Number);return isNaN(h)?NaN:h*60+(m||0)}
+const KADER=[['lkm','LK-Kader männlich','63011','41071'],['lkw','LK-Kader weiblich','63015','41073'],['x3','3x3-Kader','63021','41075'],
+  ['ek','E-Kader','63018','41071'],['tsp','TSP-Kader / Leistungsstützpunkt','63028','41071'],['bjl','Bundesjugendlager / Nominierungslehrgang','63019','41078']];
+const kaderOf=k=>KADER.find(x=>x[0]===k)||KADER[0];
+const CAMPS=[['63041','Leistungs-Camp'],['63042','Bezirkskader-Camp'],['63043','Nachwuchs-Camp'],['63044','Nachwuchs-Camp 2'],['63045','Girls-Leistungs-Camp'],['63046','Fun-Sommer-Camp']];
+/* Ligen: überbezirklich (Landes- und Oberliga, Jugend und Senioren) 10 € je Team, Bezirksebene 5 € je Team */
+const LIGEN=[['OL','Oberliga','ueber'],['LL','Landesliga','ueber'],['BL','Bezirksliga','bezirk'],['KL','Kreisliga','bezirk'],['BZ','Sonstige Staffel auf Bezirksebene','bezirk']];
+const ligaOf=k=>LIGEN.find(x=>x[0]===k)||LIGEN[0];
+const ALTERSKLASSEN=['U10','U11','U12','U13','U14','U16','U18','U20'].map(x=>[x,x]);
+const GESCHLECHT=[['m','männlich / Herren'],['w','weiblich / Damen'],['x','mixed']];
+function saisons(){const n=new Date(),y=n.getMonth()>=6?n.getFullYear():n.getFullYear()-1;return[y,y-1].map(a=>{const t=`${a}/${String(a+1).slice(2)}`;return[t,'Spielzeit '+t]})}
+function quartale(){const n=new Date(),out=[];let y=n.getFullYear(),q=Math.floor(n.getMonth()/3)+1;for(let i=0;i<4;i++){out.push([`${q}. Quartal ${y}`,`${q}. Quartal ${y}`]);q--;if(!q){q=4;y--}}return out}
+/* Aufwandskonten aus dem Kontennachweis zum Jahresabschluss 2025 (vorläufig); Sachkontenlänge 5: "6303 1" = 63031 */
+const KGRUPPEN=['Leistungssport','Schiedsrichterwesen','Lehr- und Trainerwesen','Spielbetrieb','Gremien und Präsidium','Hauptamt und Geschäftsstelle','Camps (Zweckbetrieb 1)','Leistungszentrum Alsfeld (Zweckbetrieb 3)','Sonstiges','Erträge Eigenbeteiligung'];
+const KONTEN_SEED=[
+ ['63011','Leistungssport männl.','Leistungssport'],['63012','Leistungssport männl. Ausstattung','Leistungssport'],['63015','Leistungssport weibl.','Leistungssport'],['63016','Leistungssport weibl. Ausstattung','Leistungssport'],
+ ['63018','E-Kader Honorare-Fahrtkosten','Leistungssport'],['63019','Kosten Bundesjugendlager / BJT','Leistungssport'],['63021','Leistungssport 3x3','Leistungssport'],['63022','Leistungssport 3x3 Ausstattung','Leistungssport'],
+ ['63024','Kosten Teilnehmer BJL 3x3 Weekend','Leistungssport'],['63025','3x3 Weekend Kosten Bundesjugendlager','Leistungssport'],['63026','Kosten 3x3 Challenge','Leistungssport'],['63027','Lions Olympiade','Leistungssport'],
+ ['63028','Sichtungslehrgänge, Leistungsstützpunkte','Leistungssport'],['68211','Fortbildungskosten Verbandstrainer','Leistungssport'],
+ ['63031','Kosten SR-Ausbildung BZ Kassel','Schiedsrichterwesen'],['63032','Kosten SR-Ausbildung BZ Gießen','Schiedsrichterwesen'],['63033','Kosten SR-Ausbildung BZ Frankfurt','Schiedsrichterwesen'],['63034','Kosten SR-Ausbildung BZ Darmstadt','Schiedsrichterwesen'],
+ ['63035','Kosten SR-Fortbildung/Coaching','Schiedsrichterwesen'],['68212','Fortbildungskosten SR-Ausbilder','Schiedsrichterwesen'],['68508','SR-Einsatzleiter','Schiedsrichterwesen'],
+ ['63038','Kosten Trainerausbildung','Lehr- und Trainerwesen'],['63039','Kosten Trainerfortbildung','Lehr- und Trainerwesen'],['63030','Kosten MiniFestival','Lehr- und Trainerwesen'],
+ ['66521','Kosten Spielbetrieb BZ Kassel','Spielbetrieb'],['66522','Kosten Spielbetrieb BZ Gießen','Spielbetrieb'],['66523','Kosten Spielbetrieb BZ Frankfurt','Spielbetrieb'],['66524','Kosten Spielbetrieb BZ Darmstadt','Spielbetrieb'],
+ ['68501','Kosten Spielbetrieb Jugendmeisterschaften','Spielbetrieb'],['68503','Kosten Spielbetrieb Ober-/Landesliga Senioren','Spielbetrieb'],['68504','Kosten von HBV verursachte Spielausfälle','Spielbetrieb'],['68505','Kosten Spielbetrieb 3x3 Hessentour','Spielbetrieb'],['68511','Förderung von Minimannschaften','Spielbetrieb'],
+ ['66501','Reisekosten Sportausschuss','Gremien und Präsidium'],['66502','Reisekosten Jugendausschuss','Gremien und Präsidium'],['66503','Reisekosten Schiedsrichterkommission','Gremien und Präsidium'],['66504','Reisekosten Lehr- und Trainerkommission','Gremien und Präsidium'],
+ ['66505','Reisekosten Finanzprüfungsausschuss','Gremien und Präsidium'],['66510','Kosten Jugendtag','Gremien und Präsidium'],['66549','Kosten Präsidiumssitzungen','Gremien und Präsidium'],['66550','Präsident Auslagen','Gremien und Präsidium'],
+ ['66551','VP I Verwaltung Auslagen','Gremien und Präsidium'],['66552','VP II Finanzen Auslagen','Gremien und Präsidium'],['66553','VP III Spielbetrieb Auslagen','Gremien und Präsidium'],['66554','VP IV Jugend Auslagen','Gremien und Präsidium'],['66555','VP V Leistungssport Auslagen','Gremien und Präsidium'],
+ ['68541','Kosten Verbandstag','Gremien und Präsidium'],['68542','HBV Jubiläum / Feste','Gremien und Präsidium'],
+ ['66571','LT Reisekosten (männl.)','Hauptamt und Geschäftsstelle'],['66572','LT Reisekosten (weibl.)','Hauptamt und Geschäftsstelle'],['66573','LT Reisekosten (3x3)','Hauptamt und Geschäftsstelle'],['66574','3x3-Referent Reisekosten','Hauptamt und Geschäftsstelle'],
+ ['66575','VT weibl. Reisekosten','Hauptamt und Geschäftsstelle'],['66576','Duale Studierende Reisekosten','Hauptamt und Geschäftsstelle'],['68160','GS Auslagen','Hauptamt und Geschäftsstelle'],['68161','BU Sachkosten','Hauptamt und Geschäftsstelle'],['64950','Internet / Teamware','Hauptamt und Geschäftsstelle'],
+ ['63041','Aufwand Leistungs-Camp','Camps (Zweckbetrieb 1)'],['63042','Aufwand Bezirkskader-Camp','Camps (Zweckbetrieb 1)'],['63043','Aufwand Nachwuchs-Camp','Camps (Zweckbetrieb 1)'],['63044','Aufwand Nachwuchs-Camp 2','Camps (Zweckbetrieb 1)'],
+ ['63045','Aufwand Girls-Leistungscamp','Camps (Zweckbetrieb 1)'],['63046','Aufwand Fun-Sommer-Camp','Camps (Zweckbetrieb 1)'],
+ ['63001','Kosten Leistungszentrum Alsfeld','Leistungszentrum Alsfeld (Zweckbetrieb 3)'],
+ ['63000','Sonstige betriebliche Aufwendungen','Sonstiges'],
+ ['41071','Eigenbeteiligung Leistungssport männl.','Erträge Eigenbeteiligung'],['41072','Eigenbeteiligung Kaderpakete männl.','Erträge Eigenbeteiligung'],
+ ['41073','Eigenbeteiligung Leistungssport weibl.','Erträge Eigenbeteiligung'],['41074','Eigenbeteiligung Kaderpakete weibl.','Erträge Eigenbeteiligung'],
+ ['41075','Eigenbeteiligung Leistungssport 3x3','Erträge Eigenbeteiligung'],['41078','Eigenbeteiligung BJL/Nominierungslehrgänge','Erträge Eigenbeteiligung'],
+].map(([nr,name,gruppe])=>({nr,name,gruppe,aktiv:true}));
+const fmtKonto=nr=>nr?String(nr).slice(0,4)+' '+String(nr).slice(4):'–';
+function kontoName(nr){const k=(state.accounts||[]).find(a=>a.nr===nr);return k?k.name:''}
+const kontoLabel=nr=>nr?`${fmtKonto(nr)} · ${kontoName(nr)}`:'';
+function kontoOptions(sel,mode,auto){let h='';
+  if(mode==='header')h+='<option value="">bitte wählen</option>';
+  if(mode==='none')h+='<option value="">kein Standardkonto</option>';
+  if(mode==='auto')h+=`<option value="">Automatisch: ${esc(auto?kontoLabel(auto):'wie Abrechnung')}</option>`;
+  for(const g of KGRUPPEN){const ks=state.accounts.filter(a=>a.gruppe===g&&(a.aktiv||a.nr===sel));if(!ks.length)continue;
+    h+=`<optgroup label="${esc(g)}">${ks.map(a=>`<option value="${a.nr}" ${a.nr===sel?'selected':''}>${fmtKonto(a.nr)} · ${esc(a.name)}</option>`).join('')}</optgroup>`}
+  return h}
+
+/* ---------- helpers ---------- */
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=n=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(n||0);
+const fmtN=n=>new Intl.NumberFormat('de-DE',{maximumFractionDigits:2}).format(n||0);
+const num=v=>{const x=parseFloat(String(v??'').replace(',','.'));return isNaN(x)?0:x};
+const r2=n=>Math.round((n+Number.EPSILON)*100)/100;
+const uid=()=>Math.random().toString(36).slice(2,10);
+const dk=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const todayKey=()=>dk(new Date());
+const daysAgo=n=>dk(new Date(Date.now()-n*864e5));
+const fmtDate=s=>{if(!s)return '';const [y,m,d]=String(s).slice(0,10).split('-');return `${d}.${m}.${y}`};
+const fmtDT=s=>{if(!s)return '';const d=new Date(s);return d.toLocaleDateString('de-DE')+' '+d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})};
+const quarter=s=>{const [y,m]=s.split('-').map(Number);return y*4+Math.floor((m-1)/3)};
+function ibanClean(s){return String(s||'').replace(/\s/g,'').toUpperCase()}
+function ibanOk(s){s=ibanClean(s);if(!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s))return false;if(s.startsWith('DE')&&s.length!==22)return false;
+  const r=s.slice(4)+s.slice(0,4);let m=0;for(const ch of r){const v=/[A-Z]/.test(ch)?String(ch.charCodeAt(0)-55):ch;for(const g of v)m=(m*10+(+g))%97}return m===1}
+const ibanFmt=s=>ibanClean(s).replace(/(.{4})/g,'$1 ').trim();
+const ibanMask=s=>{s=ibanClean(s);return s?s.slice(0,4)+' •••• •••• '+s.slice(-4):''};
+
+/* ---------- rates (versioned) ---------- */
+const RATE_SEED=[
+ ['KM','Reisekosten','PKW je gefahrenem km',0.30,'km','',null,'2024-05-01'],
+ ['KM_MIT','Reisekosten','Zuschlag je mitfahrender Person und km',0.02,'km','',null,'2024-05-01'],
+ ['TG8','Reisekosten','Tagegeld ab 8 Stunden',14,'Tag','',null,'2024-05-01'],
+ ['TG24','Reisekosten','Tagegeld ab 24 Stunden',28,'Tag','',null,'2024-05-01'],
+ ['AB_F','Reisekosten','Abzug gestelltes Frühstück',5.60,'Mahlzeit','',null,'2024-05-01'],
+ ['AB_M','Reisekosten','Abzug gestelltes Mittagessen',11.20,'Mahlzeit','',null,'2024-05-01'],
+ ['AB_A','Reisekosten','Abzug gestelltes Abendessen',11.20,'Mahlzeit','',null,'2024-05-01'],
+ ['UEB_F','Reisekosten','Abzug Frühstück je Übernachtung',5.00,'Nacht','',null,'2024-05-01'],
+ ['A1','A · Schiedsrichter','Unterrichtsstunde (45 Min.)',25,'UE','A1',null,'2023-03-13'],
+ ['A2','A · Schiedsrichter','Spielbeobachtung (Sichtung)',30,'Spiel','A2',null,'2023-03-13'],
+ ['A3','A · Schiedsrichter','Prüfung zur SR-Lizenz',30,'Prüfungsspiel','A3',null,'2023-03-13'],
+ ['A4a','A · Schiedsrichter','Coaching Bezirksebene',30,'Spiel','A4a',null,'2023-03-13'],
+ ['A4b','A · Schiedsrichter','Coaching überbezirklich ohne Video',35,'Spiel','A4b',null,'2023-03-13'],
+ ['A4c','A · Schiedsrichter','Coaching überbezirklich mit Video',50,'Spiel','A4c',null,'2023-03-13'],
+ ['A7L','A · Schiedsrichter','Ganztägige Maßnahme, Leitung',250,'Tag','A7',null,'2023-03-13'],
+ ['A7R','A · Schiedsrichter','Ganztägige Maßnahme, Referent/in',200,'Tag','A7',null,'2023-03-13'],
+ ['B1','B · Trainerausbildung','Referent/in',25,'UE','B1',null,'2023-03-13'],
+ ['B2','B · Trainerausbildung','Prüfer/in',20,'UE','B2',null,'2023-03-13'],
+ ['C_LK','C · LK- und TSP-Kader','LK-Kader Assistent/in',20,'UE','C1',5,'2023-03-13'],
+ ['C_TSP','C · LK- und TSP-Kader','TSP-Kader Trainer/in',15,'UE','C1',4,'2023-03-13'],
+ ['C_VN','C · LK- und TSP-Kader','TSP-Kader Vor- und Nachbereitung',10,'UE','C1',1,'2023-03-13'],
+ ['C_TUR','C · LK- und TSP-Kader','LV-Turnier / Bundesjugendlager',100,'Tag','C2',null,'2023-03-13'],
+ ['D_MAX','D · Sonderveranstaltung','Höchstsatz je UE',25,'UE','D',null,'2023-03-13'],
+ ['E','E · Fortbildungszuschuss','Zuschuss Lehr- und Trainerkommission',100,'2 Jahre','E',null,'2023-03-13'],
+ ['F_L','F · HBV-Camps','Leitung eines Camps',350,'Camp','F',null,'2023-03-13'],
+ ['F_A','F · HBV-Camps','Trainer/in A-Lizenz',300,'Camp','F',null,'2023-03-13'],
+ ['F_B','F · HBV-Camps','Trainer/in B-Lizenz',250,'Camp','F',null,'2023-03-13'],
+ ['F_C','F · HBV-Camps','Trainer/in C-Lizenz',200,'Camp','F',null,'2023-03-13'],
+ ['F_D','F · HBV-Camps','Trainer/in D-Lizenz',150,'Camp','F',null,'2023-03-13'],
+ ['F_0','F · HBV-Camps','Trainer/in ohne Lizenz',0,'Camp','F',null,'2023-03-13'],
+ ['P_EP','Pauschalen § 22','Erweitertes Präsidium',30,'Monat','§ 22.2',3,'2024-05-01'],
+ ['P_SRR','Pauschalen § 22','SR-Referent/in',30,'Monat','§ 22.1',12,'2024-05-01'],
+ ['P_SRE','Pauschalen § 22','SR-Einsatzleitung',25,'Monat','§ 22.1',10,'2024-05-01'],
+ ['P_ST_KB','Pauschalen § 22','Staffelleitung Kreis- und Bezirksliga',5,'Mannschaft','§ 22.1',null,'2024-05-01'],
+ ['P_ST_UB','Pauschalen § 22','Staffelleitung überbezirklich',10,'Mannschaft','§ 22.1',null,'2024-05-01'],
+ ['SR_JB','Schiedsrichter 5gegen5 (SRO § 20)','Jugendspiele auf Bezirksebene',20,'Spiel','SRO § 20',null,'2024-05-01'],
+ ['SR_BLD','Schiedsrichter 5gegen5 (SRO § 20)','Bezirksliga Damen / Senioren-Kreisligen',27.5,'Spiel','SRO § 20',null,'2024-05-01'],
+ ['SR_LLD','Schiedsrichter 5gegen5 (SRO § 20)','Landesliga Damen / Bezirksliga Herren',35,'Spiel','SRO § 20',null,'2024-05-01'],
+ ['SR_OLD','Schiedsrichter 5gegen5 (SRO § 20)','Oberliga Damen / Landesliga Herren',50,'Spiel','SRO § 20',null,'2024-05-01'],
+ ['SR_OLH','Schiedsrichter 5gegen5 (SRO § 20)','Oberliga Herren',80,'Spiel','SRO § 20',null,'2024-05-01'],
+ ['SR_UE','Schiedsrichter 5gegen5 (SRO § 20)','Senioren Ü35 / Ü40',27.5,'Spiel','SRO § 20',null,'2024-05-01'],
+ ['SR_JOL','Schiedsrichter 5gegen5 (SRO § 20)','Jugend-OL/LL, OL/LL-Qualifikation',27.5,'Spiel','SRO § 20',null,'2024-05-01'],
+ ['SR_HM','Schiedsrichter 5gegen5 (SRO § 20)','Hess. Jugendmeisterschaften, LL-Finalturniere, Jugend-Hessenpokal',27.5,'Spiel','SRO § 20',null,'2024-05-01'],
+ ['SR_KURZ','Schiedsrichter 5gegen5 (SRO § 20)','Abzug bei verkürzter Spielzeit',5,'Spiel','SRO § 20.2',null,'2024-05-01'],
+ ['SR_POKMAX','Schiedsrichter 5gegen5 (SRO § 20)','Höchstsatz Senioren-Pokalspiel',50,'Spiel','SRO § 20.3',null,'2024-05-01'],
+ ['SR_KM','Schiedsrichter Fahrtkosten (SRO § 21)','PKW je km',0.30,'km','SRO § 21',null,'2024-05-01'],
+ ['SR_KM2','Schiedsrichter Fahrtkosten (SRO § 21)','PKW je km, zwei Schiedsrichter in einem PKW',0.32,'km','SRO § 21',null,'2024-05-01'],
+ ['X3_TOUR','Schiedsrichter 3x3','Normaler Tour Stop',12,'Stunde','3x3',null,'2024-05-01'],
+ ['X3_QUAL','Schiedsrichter 3x3','Qualifier',14,'Stunde','3x3',null,'2024-05-01'],
+].map(([code,area,label,value,unit,ref,max,validFrom])=>({id:uid(),code,area,label,value,unit,ref,max,validFrom}));
+
+function rateRow(code,date){const list=state.rates.filter(r=>r.code===code).sort((a,b)=>b.validFrom.localeCompare(a.validFrom));
+  return list.find(r=>r.validFrom<=(date||todayKey()))||list[list.length-1]||{value:0,label:code,max:null}}
+const R=(c,d)=>rateRow(c,d).value;
+const RMAX=(c,d)=>rateRow(c,d).max;
+
+/* ---------- position types ---------- */
+const TYPES={
+ pkw:{label:'PKW-Fahrt',group:'reise',beleg:'optional',fields:[
+   {k:'date',l:'Datum',t:'date'},{k:'von',l:'Start',t:'text',ph:'z. B. Gießen'},{k:'nach',l:'Ziel',t:'text',ph:'z. B. Frankfurt, Sporthalle Süd'},
+   {k:'km',l:'Gefahrene Kilometer (hin und zurück)',t:'number',step:'1'},
+   {k:'mitfahrer',l:'Mitfahrende (Namen mit Komma getrennt)',t:'text',opt:true,wide:true}],
+   desc:d=>`${d.von||'?'} – ${d.nach||'?'}`+(names(d.mitfahrer).length?`, mit ${names(d.mitfahrer).join(', ')}`:''),
+   calc(d,it){const n=names(d.mitfahrer).length,km=num(d.km),s=R('KM',d.date)+n*R('KM_MIT',d.date);
+     return{amount:km*s,detail:`${fmtN(km)} km × ${eur(s).replace(/\s?€/,'')} €`+(n?` (0,30 € + ${n} × 0,02 €)`:''),errors:km<0?['Kilometer dürfen nicht negativ sein.']:[]}}},
+ bahn:{label:'Bahn / ÖPNV',group:'reise',beleg:'pflicht',fields:[
+   {k:'date',l:'Datum',t:'date'},{k:'strecke',l:'Strecke',t:'text',ph:'z. B. Kassel – Frankfurt'},{k:'betrag',l:'Fahrpreis in €',t:'number',step:'0.01'},
+   {k:'klasse',l:'Wagenklasse',t:'select',o:[['2','2. Klasse'],['1','1. Klasse']]},
+   {k:'genehmigung',l:'Genehmigung 1. Klasse durch VP Ressort II (Name, Datum)',t:'text',show:d=>d.klasse==='1',wide:true}],
+   desc:d=>`${d.strecke||''}, ${d.klasse==='1'?'1.':'2.'} Klasse`,
+   calc(d){return{amount:num(d.betrag),detail:'Fahrpreis laut Beleg'}}},
+ tagegeld:{label:'Tagegeld',group:'reise',beleg:'optional',fields:[
+   {k:'start',l:'Abreise (Datum und Uhrzeit)',t:'datetime-local'},{k:'ende',l:'Rückkehr (Datum und Uhrzeit)',t:'datetime-local'},
+   {k:'fr',l:'Gestellte Frühstücke',t:'number',step:'1',opt:true},{k:'mi',l:'Gestellte Mittagessen',t:'number',step:'1',opt:true},{k:'ab',l:'Gestellte Abendessen',t:'number',step:'1',opt:true}],
+   desc:d=>`${fmtDT(d.start)} bis ${fmtDT(d.ende)}`,
+   calc(d){return tagegeld(d)}},
+ uebernachtung:{label:'Übernachtung',group:'reise',beleg:'pflicht',fields:[
+   {k:'date',l:'Anreisedatum',t:'date'},{k:'hotel',l:'Unterkunft',t:'text'},{k:'naechte',l:'Anzahl Nächte',t:'number',step:'1'},
+   {k:'betrag',l:'Rechnungsbetrag in €',t:'number',step:'0.01'},{k:'fruehstueck',l:'Frühstück im Preis enthalten',t:'checkbox',opt:true}],
+   desc:d=>`${d.hotel||''}, ${fmtN(num(d.naechte))} Nacht/Nächte`,
+   calc(d){const n=num(d.naechte),abz=d.fruehstueck?n*R('UEB_F',d.date):0;
+     return{amount:num(d.betrag)-abz,detail:`${eur(num(d.betrag))}`+(abz?` − ${fmtN(n)} × ${eur(R('UEB_F',d.date))} Frühstück`:''),errors:n<1?['Mindestens eine Nacht angeben.']:[]}}},
+ parken:{label:'Parken',group:'reise',beleg:'pflicht',fields:[{k:'date',l:'Datum',t:'date'},{k:'ort',l:'Ort',t:'text'},{k:'betrag',l:'Betrag in €',t:'number',step:'0.01'}],
+   desc:d=>d.ort||'',calc(d){return{amount:num(d.betrag),detail:'laut Beleg'}}},
+ auslage:{label:'Auslagen (Verpflegung, Material, Porto …)',group:'reise',beleg:'pflicht',fields:[
+   {k:'date',l:'Datum',t:'date'},{k:'art',l:'Art',t:'select',o:['Verpflegung','Unterkunft (Gruppe)','Hallenmiete','Material','Porto','Telefon/Internet','Eintritt / Gebühren','Sonstiges'].map(x=>[x,x])},
+   {k:'beschreibung',l:'Beschreibung',t:'text',wide:true},{k:'betrag',l:'Betrag in €',t:'number',step:'0.01'}],
+   desc:d=>`${d.art||''}: ${d.beschreibung||''}`,calc(d){return{amount:num(d.betrag),detail:'laut Beleg'}}},
+ honA:{label:'Honorar A · Schiedsrichter',group:'honorar',beleg:'optional',fields:[
+   {k:'date',l:'Datum',t:'date'},{k:'leistung',l:'Leistung',t:'select',o:()=>['A1','A2','A3','A4a','A4b','A4c','A7L','A7R'].map(c=>[c,`${rateRow(c).label} (${eur(R(c))} je ${rateRow(c).unit})`])},
+   {k:'anzahl',l:'Anzahl',t:'number',step:'1'},{k:'beschreibung',l:'Maßnahme / Spiel',t:'text',opt:true,wide:true},{k:'empfaenger',l:'Bar ausgezahlt an (nur wenn nicht an mich)',t:'text',opt:true,wide:true,ph:'Name der Person, Quittung als Beleg'}],
+   desc:d=>`${rateRow(d.leistung||'A1').label}${d.beschreibung?': '+d.beschreibung:''}`,
+   calc(d){const c=d.leistung||'A1',a=num(d.anzahl),s=R(c,d.date);return{amount:a*s,detail:`${fmtN(a)} ${rateRow(c).unit} × ${eur(s)}`}}},
+ honB:{label:'Honorar B · Trainerausbildung',group:'honorar',beleg:'optional',fields:[
+   {k:'date',l:'Datum',t:'date'},{k:'rolle',l:'Tätigkeit',t:'select',o:()=>[['B1',`Referent/in (${eur(R('B1'))} je UE)`],['B2',`Prüfer/in (${eur(R('B2'))} je UE)`]]},
+   {k:'ue',l:'Unterrichtseinheiten (45 Min.)',t:'number',step:'1'},{k:'beschreibung',l:'Lehrgang',t:'text',opt:true,wide:true},{k:'empfaenger',l:'Bar ausgezahlt an (nur wenn nicht an mich)',t:'text',opt:true,wide:true,ph:'Name der Person, Quittung als Beleg'}],
+   desc:d=>`${rateRow(d.rolle||'B1').label}${d.beschreibung?', '+d.beschreibung:''}`,
+   calc(d){const c=d.rolle||'B1',u=num(d.ue),s=R(c,d.date);return{amount:u*s,detail:`${fmtN(u)} UE × ${eur(s)}`}}},
+ honC:{label:'Honorar C · LK- und TSP-Kader',group:'honorar',beleg:'optional',fields:[
+   {k:'kader',l:'Kader',t:'select',o:()=>KADER.map(k=>[k[0],k[1]])},{k:'date',l:'Datum',t:'date'},{k:'rolle',l:'Tätigkeit',t:'select',o:()=>[['C_LK','LK-Kader Assistent/in'],['C_TSP','TSP-Kader Trainer/in'],['C_TUR','LV-Turnier / Bundesjugendlager (Tagessatz)']]},
+   {k:'ue',l:'Unterrichtseinheiten (60 Min.)',t:'number',step:'1'},
+   {k:'vn',l:'Vor- und Nachbereitung (UE)',t:'number',step:'1',opt:true,show:d=>(d.rolle||'C_LK')==='C_TSP'},
+   {k:'beschreibung',l:'Lehrgang / Turnier',t:'text',opt:true,wide:true},{k:'empfaenger',l:'Bar ausgezahlt an (nur wenn nicht an mich)',t:'text',opt:true,wide:true,ph:'Name der Person, Quittung als Beleg'}],
+   desc:d=>`${rateRow(d.rolle||'C_LK').label}${d.beschreibung?', '+d.beschreibung:''}`,
+   calc(d,it,ctx){return kader(d,it,ctx)}},
+ honD:{label:'Honorar D · Sonderveranstaltung',group:'honorar',beleg:'pflicht',fields:[
+   {k:'date',l:'Datum',t:'date'},{k:'beschreibung',l:'Veranstaltung',t:'text',wide:true},{k:'ue',l:'Einheiten',t:'number',step:'1'},
+   {k:'satz',l:'Satz je Einheit in € (höchstens 25 €)',t:'number',step:'0.01'},{k:'zustimmung',l:'Zustimmung VP Finanzen (Name, Datum)',t:'text',wide:true},{k:'empfaenger',l:'Bar ausgezahlt an (nur wenn nicht an mich)',t:'text',opt:true,wide:true,ph:'Name der Person, Quittung als Beleg'}],
+   desc:d=>d.beschreibung||'',
+   calc(d){const s=num(d.satz),mx=R('D_MAX',d.date);return{amount:num(d.ue)*Math.min(s,mx),detail:`${fmtN(num(d.ue))} × ${eur(s)}`,errors:s>mx?[`Der Satz darf höchstens ${eur(mx)} betragen.`]:[]}}},
+ honE:{label:'Fortbildungszuschuss (E, nur LTK)',group:'honorar',needs:['ltk'],beleg:'pflicht',fields:[
+   {k:'date',l:'Datum der Fortbildung',t:'date'},{k:'beschreibung',l:'Fortbildung',t:'text',wide:true}],
+   desc:d=>d.beschreibung||'',calc(d,it,ctx){return fortbildung(d,it,ctx)}},
+ honF:{label:'Honorar F · HBV-Camp',group:'honorar',beleg:'optional',fields:[
+   {k:'campart',l:'Camp',t:'select',o:()=>CAMPS},{k:'date',l:'Campbeginn',t:'date'},{k:'ort',l:'Ort / Bezeichnung',t:'text',opt:true,ph:'z. B. Grünberg, Sommer 2026'},
+   {k:'rolle',l:'Rolle',t:'select',o:()=>['F_L','F_A','F_B','F_C','F_D','F_0'].map(c=>[c,`${rateRow(c).label} (${eur(R(c))})`])},{k:'empfaenger',l:'Bar ausgezahlt an (nur wenn nicht an mich)',t:'text',opt:true,wide:true,ph:'Name der Person, Quittung als Beleg'}],
+   desc:d=>`${(CAMPS.find(c=>c[0]===d.campart)||CAMPS[0])[1]}${d.ort?', '+d.ort:''}, ${rateRow(d.rolle||'F_L').label}`,
+   calc(d){const c=d.rolle||'F_L';return{amount:R(c,d.date),detail:rateRow(c).label+' · zzgl. Kost und Logis',warnings:c==='F_0'?['Ohne Lizenz werden nur Kost und Logis übernommen.']:[]}}},
+ pausch:{label:'Pauschale nach § 22 FO (Präsidium, SR)',group:'pauschale',needs:['erwpraes','srref','sreinsatz'],beleg:'optional',fields:[
+   {k:'funktion',l:'Funktion',t:'select',o:ctx=>(ctx.user.profile.funktionen||[]).filter(f=>['erwpraes','srref','sreinsatz'].includes(f)).map(f=>[f,FUNKTIONEN[f]])},
+   {k:'zeitraum',l:'Zeitraum',t:'select',o:()=>[...quartale(),...saisons()]},{k:'date',l:'Abrechnungsdatum',t:'date'},
+   {k:'monate',l:'Volle Monate',t:'number',step:'1'}],
+   desc:d=>`${FUNKTIONEN[d.funktion]||''}, ${d.zeitraum||''}`,calc(d,it,ctx){return pauschale(d,it,ctx)}},
+ staffel:{label:'Staffelleitung (§ 22 FO)',group:'pauschale',needs:['staffel'],beleg:'optional',fields:[
+   {k:'saison',l:'Spielzeit',t:'select',o:()=>saisons()},{k:'date',l:'Abrechnungsdatum',t:'date'},
+   {k:'bereich',l:'Jugend oder Senioren',t:'select',o:[['Senioren','Senioren'],['Jugend','Jugend']]},
+   {k:'liga',l:'Liga',t:'select',o:()=>LIGEN.map(l=>[l[0],`${l[1]} (${l[2]==='ueber'?'überbezirklich':'Bezirksebene'}, ${eur(R(l[2]==='ueber'?'P_ST_UB':'P_ST_KB'))} je Team)`])},
+   {k:'ak',l:'Altersklasse',t:'select',o:ALTERSKLASSEN,show:d=>d.bereich==='Jugend'},
+   {k:'geschlecht',l:'Geschlecht',t:'select',o:GESCHLECHT},
+   {k:'staffel',l:'Bezeichnung der Staffel',t:'text',opt:true,ph:'z. B. Staffel Nord'},
+   {k:'teams',l:'Anzahl Mannschaften',t:'number',step:'1'}],
+   desc:d=>`${ligaOf(d.liga)[1]} ${d.bereich==='Jugend'?(d.ak||'')+' ':''}${({m:d.bereich==='Jugend'?'männlich':'Herren',w:d.bereich==='Jugend'?'weiblich':'Damen',x:'mixed'})[d.geschlecht||'m']} (${d.bereich||'Senioren'})${d.staffel?', '+d.staffel:''}, Spielzeit ${d.saison||''}`,
+   calc(d,it,ctx){const L=ligaOf(d.liga),c=L[2]==='ueber'?'P_ST_UB':'P_ST_KB',n=num(d.teams),errors=[];
+     if(n<1)errors.push('Bitte die Zahl der Mannschaften angeben.');
+     if(ctx.others.some(o=>o.type==='staffel'&&o.data.saison===d.saison&&o.data.liga===d.liga&&o.data.bereich===d.bereich&&o.data.ak===d.ak&&o.data.geschlecht===d.geschlecht&&(o.data.staffel||'')===(d.staffel||'')))errors.push('Diese Staffel ist in der Abrechnung schon enthalten.');
+     return{amount:n*R(c,d.date),detail:`${fmtN(n)} Mannschaften × ${eur(R(c,d.date))} (${L[2]==='ueber'?'überbezirklich':'Bezirksebene'})`,errors}}},
+ sr5:{label:'Schiedsrichter 5gegen5',group:'sr',beleg:'optional',fields:[
+   {k:'date',l:'Spieltag',t:'date'},
+   {k:'klasse',l:'Spielklasse',t:'select',wide:true,o:()=>SR5.map(k=>[k[0],k[0]==='POKAL'?`${k[1]} (Satz des höherklassigen Teams, max. ${eur(R('SR_POKMAX'))})`:`${k[1]} (${eur(R(k[2]))})`])},
+   {k:'pokal',l:'Spielklasse des höherklassigen Teams',t:'select',wide:true,o:()=>SR5.filter(k=>k[0]!=='POKAL').map(k=>[k[0],`${k[1]} (${eur(Math.min(R(k[2]),R('SR_POKMAX')))})`]),show:d=>d.klasse==='POKAL'},
+   {k:'heim',l:'Heimverein',t:'text'},{k:'gast',l:'Gastverein',t:'text'},{k:'spielnr',l:'Spielnummer',t:'text',opt:true},
+   {k:'verlauf',l:'Spielverlauf',t:'select',wide:true,o:[['gespielt','Spiel durchgeführt'],['ausfall','Spiel ausgefallen, ich war einsatzbereit vor Ort (§ 22 SRO)'],
+     ['erstesAus','Doppelansetzung: 1. Spiel ausgefallen, 2. Spiel durchgeführt (Honorar für beide)'],['zweitesAus','Doppelansetzung: 2. Spiel ausgefallen (kein Honorar für dieses Spiel)']]},
+   {k:'verkuerzt',l:'Verkürzte Spielzeit (Honorar 5 € weniger)',t:'checkbox',opt:true},
+   ...FAHRT_FIELDS],
+   desc:d=>{const K=sr5Of(d.klasse);return`${K[1]}${K[0]==='POKAL'?' ('+sr5Of(d.pokal)[1]+')':''}: ${d.heim||'?'} – ${d.gast||'?'}${d.spielnr?', Nr. '+d.spielnr:''}${d.verlauf&&d.verlauf!=='gespielt'?' · '+({ausfall:'ausgefallen',erstesAus:'1. Spiel ausgefallen',zweitesAus:'2. Spiel ausgefallen'})[d.verlauf]:''}${d.anreise==='pkw2'&&d.mitsr?' · mit '+d.mitsr:''}`},
+   calc(d,it){const K=sr5Of(d.klasse),dt=d.date;let hon,txt;
+     if(K[0]==='POKAL'){const P=sr5Of(d.pokal);hon=Math.min(R(P[2],dt),R('SR_POKMAX',dt));txt=`Pokalspiel (${P[1]}) ${eur(hon)}`}else{hon=R(K[2],dt);txt=`Spielleitung ${eur(hon)}`}
+     if(d.verkuerzt){hon=Math.max(0,hon-R('SR_KURZ',dt));txt+=` − ${eur(R('SR_KURZ',dt))} verkürzt`}
+     if(d.verlauf==='zweitesAus'){hon=0;txt='kein Honorar (2. Spiel ausgefallen)'}
+     const f=srFahrt(d,it);return{amount:hon+f.amount,detail:`${txt} + ${f.detail}`,errors:f.errors}}},
+ sr3:{label:'Schiedsrichter 3x3',group:'sr',beleg:'optional',fields:[
+   {k:'date',l:'Datum',t:'date'},
+   {k:'tourstop',l:'Tour Stop',t:'select',o:()=>[...(state.settings.tourstops||[]).map(x=>[x,x]),['__other','anderer Tour Stop']]},
+   {k:'tourstopText',l:'Name des Tour Stops',t:'text',show:d=>d.tourstop==='__other'},
+   {k:'art',l:'Qualifikationsturnier?',t:'select',o:()=>[['X3_TOUR',`Nein, normaler Tour Stop (${eur(R('X3_TOUR'))} je Stunde)`],['X3_QUAL',`Ja, Qualifier (${eur(R('X3_QUAL'))} je Stunde)`]]},
+   {k:'von',l:'Einsatz vor Ort von',t:'time'},{k:'bis',l:'Einsatz vor Ort bis',t:'time'},
+   {k:'pause',l:'Pausen in Minuten',t:'number',step:'5',opt:true},
+   ...FAHRT_FIELDS],
+   desc:d=>`${d.tourstop==='__other'?(d.tourstopText||'Tour Stop'):(d.tourstop||'')}, ${d.art==='X3_QUAL'?'Qualifier':'Tour Stop'}, ${d.von||'?'}–${d.bis||'?'} Uhr${num(d.pause)?`, ${fmtN(num(d.pause))} Min. Pause`:''}`,
+   calc(d,it){const errors=[],m=minutes(d.bis)-minutes(d.von)-num(d.pause),c=d.art||'X3_TOUR',s=R(c,d.date);
+     if(d.von&&d.bis&&!(m>0))errors.push('Die Einsatzzeit muss größer als null sein (Ende nach Beginn).');
+     const h=m>0?Math.round(m/15)/4:0,f=srFahrt(d,it);errors.push(...f.errors);
+     return{amount:h*s+f.amount,detail:`${fmtN(h)} Std. × ${eur(s)} + ${f.detail}`,errors}}},
+ sonder:{label:'Vereinbarter Sondersatz',group:'honorar',beleg:'optional',avail:u=>sonderFor(u).length>0,fields:[
+   {k:'satz',l:'Sondersatz',t:'select',wide:true,o:ctx=>sonderFor(ctx.user).map(x=>[x.id,`${x.name} (${eur(x.betrag)} ${einheitTxt(x.einheit)})`])},
+   {k:'date',l:'Datum',t:'date'},
+   {k:'menge',l:'Menge (Tage, Spiele, Stunden …)',t:'number',step:'0.25',show:d=>{const x=sonderOf(d.satz);return !!x&&x.einheit!=='pauschal'}},
+   {k:'beschreibung',l:'Veranstaltung / Einsatz',t:'text',opt:true,wide:true},
+   ...FAHRT_FIELDS.map(f=>({...f,show:d=>{const x=sonderOf(d.satz);return !!x&&x.fahrt&&(!f.show||f.show(d))}}))],
+   desc:d=>{const x=sonderOf(d.satz);return`${x?x.name:'Sondersatz'}${d.beschreibung?': '+d.beschreibung:''}`},
+   calc(d,it,ctx){const x=sonderOf(d.satz),errors=[];if(!x)return{amount:0,detail:'',errors:['Bitte einen Sondersatz wählen.']};
+     if(d.date&&(d.date<x.von||(x.bis&&d.date>x.bis)))errors.push(`Dieser Satz gilt nur ${x.bis?`vom ${fmtDate(x.von)} bis ${fmtDate(x.bis)}`:`ab ${fmtDate(x.von)}`}.`);
+     if(x.personen&&x.personen.length&&!x.personen.includes(ctx.user.id))errors.push('Dieser Satz ist für diese Person nicht freigegeben.');
+     const m=x.einheit==='pauschal'?1:num(d.menge);if(x.einheit!=='pauschal'&&m<=0)errors.push('Bitte die Menge angeben.');
+     let amount=m*x.betrag,detail=x.einheit==='pauschal'?`Pauschale ${eur(x.betrag)}`:`${fmtN(m)} × ${eur(x.betrag)} ${einheitTxt(x.einheit)}`;
+     if(x.fahrt){const f=srFahrt(d,it);amount+=f.amount;detail+=` + ${f.detail}`;errors.push(...f.errors)}
+     return{amount,detail,errors}}},
+ eigen:{label:'Einnahme Eigenbeteiligung',group:'einnahme',sign:-1,beleg:'optional',fields:[
+   {k:'kader',l:'Kader / Maßnahme',t:'select',o:()=>KADER.map(k=>[k[0],k[1]])},{k:'date',l:'Datum (erster Lehrgangstag)',t:'date'},
+   {k:'lehrgang',l:'Lehrgang',t:'text',wide:true,ph:'z. B. LK-Lehrgang weiblich, Grünberg'},
+   {k:'athleten',l:'Anzahl Kaderathlet/innen',t:'number',step:'1'},{k:'tage',l:'Anzahl Tage',t:'number',step:'1'},
+   {k:'betrag',l:'Eigenbeteiligung je Person und Tag in €',t:'number',step:'0.01'}],
+   desc:d=>`${kaderOf(d.kader)[1]}: ${d.lehrgang||''}`,
+   calc(d){const a=num(d.athleten),t=num(d.tage),b=num(d.betrag);
+     return{amount:a*t*b,detail:`${fmtN(a)} Personen × ${fmtN(t)} Tage × ${eur(b)} · bar eingenommen, mindert die Abrechnung`}}},
+};
+function names(s){return String(s||'').split(',').map(x=>x.trim()).filter(Boolean)}
+
+function tagegeld(d){
+  if(!d.start||!d.ende)return{amount:0,detail:''};
+  const s=new Date(d.start),e=new Date(d.ende);
+  if(!(e>s))return{amount:0,detail:'',errors:['Die Rückkehr muss nach der Abreise liegen.']};
+  const day=d.start.slice(0,10),t8=R('TG8',day),t24=R('TG24',day);
+  let base=0,parts=[];
+  if(dk(s)===dk(e)){const h=(e-s)/36e5;if(h>=8){base=t8;parts.push(`eintägig ${fmtN(h)} h: ${eur(t8)}`)}else parts.push(`eintägig ${fmtN(h)} h: unter 8 h, kein Tagegeld`)}
+  else{
+    const midS=new Date(s.getFullYear(),s.getMonth(),s.getDate()+1),midE=new Date(e.getFullYear(),e.getMonth(),e.getDate());
+    const h1=(midS-s)/36e5,h2=(e-midE)/36e5,full=Math.round((midE-midS)/864e5);
+    if(h1>=8){base+=t8;parts.push(`Anreisetag ${fmtN(h1)} h: ${eur(t8)}`)}else parts.push(`Anreisetag ${fmtN(h1)} h: unter 8 h`);
+    if(full>0){base+=full*t24;parts.push(`${full} voller Tag/volle Tage × ${eur(t24)}`)}
+    if(h2>=8){base+=t8;parts.push(`Abreisetag ${fmtN(h2)} h: ${eur(t8)}`)}else parts.push(`Abreisetag ${fmtN(h2)} h: unter 8 h`);
+  }
+  const ded=num(d.fr)*R('AB_F',day)+num(d.mi)*R('AB_M',day)+num(d.ab)*R('AB_A',day);
+  if(ded)parts.push(`abzüglich gestellte Mahlzeiten ${eur(ded)}`);
+  return{amount:Math.max(0,base-ded),detail:parts.join(' · ')};
+}
+function kader(d,it,ctx){
+  const c=d.rolle||'C_LK',u=num(d.ue),errors=[];
+  if(c==='C_TUR'){if(u<6)errors.push('Der Tagessatz gilt erst ab 6 UE am Tag.');
+    if(ctx.others.some(o=>o.type==='honC'&&o.data.rolle==='C_TUR'&&o.data.date===d.date))errors.push('Für diesen Tag gibt es schon einen Turnier-Tagessatz.');
+    return{amount:R('C_TUR',d.date),detail:`Tagessatz (${fmtN(u)} UE)`,errors}}
+  const same=ctx.others.filter(o=>o.type==='honC'&&o.data.date===d.date&&(o.data.rolle||'C_LK')===c&&String(o.data.empfaenger||'').trim().toLowerCase()===String(d.empfaenger||'').trim().toLowerCase());
+  const mx=RMAX(c,d.date),used=same.reduce((a,o)=>a+num(o.data.ue),0);
+  if(u+used>mx)errors.push(`Höchstens ${mx} UE je Tag (an diesem Tag ${used?`schon ${used} + ${u}`:u}).`);
+  let amount=u*R(c,d.date),detail=`${fmtN(u)} UE × ${eur(R(c,d.date))}`;
+  if(c==='C_TSP'){const v=num(d.vn),vm=RMAX('C_VN',d.date),vu=same.reduce((a,o)=>a+num(o.data.vn),0);
+    if(v+vu>vm)errors.push(`Vor- und Nachbereitung höchstens ${vm} UE je Tag.`);
+    if(v){amount+=v*R('C_VN',d.date);detail+=` + ${fmtN(v)} UE Vor-/Nachbereitung × ${eur(R('C_VN',d.date))}`}}
+  return{amount,detail,errors};
+}
+function fortbildung(d,it,ctx){
+  const errors=[],amt=R('E',d.date);
+  if(ctx.others.some(o=>o.type==='honE'))errors.push('Der Fortbildungszuschuss ist in dieser Abrechnung schon enthalten.');
+  if(d.date){const lim=new Date(d.date);lim.setFullYear(lim.getFullYear()-2);
+    for(const c of ctx.claims)for(const o of c.items)if(o.type==='honE'&&o.data.date&&new Date(o.data.date)>lim){
+      const next=new Date(o.data.date);next.setFullYear(next.getFullYear()+2);
+      errors.push(`Zuletzt bezogen am ${fmtDate(o.data.date)} (Abrechnung ${c.nr}). Wieder möglich ab ${next.toLocaleDateString('de-DE')}.`)}}
+  return{amount:amt,detail:'einmal je Zweijahreszeitraum',errors};
+}
+function pauschale(d,it,ctx){
+  const f=d.funktion,errors=[];
+  if(!f)return{amount:0,detail:'',errors:['Bitte eine Funktion wählen.']};
+  if(!(ctx.user.profile.funktionen||[]).includes(f))errors.push('Diese Funktion ist im Profil nicht hinterlegt.');
+  if(f==='staffel'){const kb=num(d.kb),ub=num(d.ub);if(kb+ub<=0)errors.push('Bitte die Zahl der Mannschaften angeben.');
+    return{amount:kb*R('P_ST_KB',d.date)+ub*R('P_ST_UB',d.date),detail:`${fmtN(kb)} × ${eur(R('P_ST_KB',d.date))} + ${fmtN(ub)} × ${eur(R('P_ST_UB',d.date))}`,errors}}
+  const c={erwpraes:'P_EP',srref:'P_SRR',sreinsatz:'P_SRE'}[f],m=num(d.monate),mx=RMAX(c,d.date);
+  if(mx&&m>mx)errors.push(f==='erwpraes'?'Je Quartal höchstens 3 Monate.':`Höchstens ${mx} Monate je Spielzeit.`);
+  return{amount:m*R(c,d.date),detail:`${fmtN(m)} Monat(e) × ${eur(R(c,d.date))}`,errors};
+}
+const itemDate=it=>it.data.date||(it.data.start||'').slice(0,10);
+const descOf=it=>TYPES[it.type].desc(it.data)+(it.data.empfaenger?` · bar an ${it.data.empfaenger}`:'');
+function visibleFields(T,d){return T.fields.filter(f=>!f.show||f.show(d))}
+function evalItem(it,ctx){
+  const T=TYPES[it.type],d=it.data,errors=[],warnings=[];
+  for(const f of visibleFields(T,d))if(!f.opt&&f.t!=='checkbox'&&String(d[f.k]??'').trim()==='')errors.push(`${f.l} fehlt.`);
+  let r={amount:0,detail:''};try{r=T.calc(d,it,ctx)||r}catch(e){}
+  errors.push(...(r.errors||[]));warnings.push(...(r.warnings||[]));
+  if(T.beleg==='pflicht'&&!(it.receipts||[]).length)errors.push('Beleg fehlt (Pflicht für diese Art).');
+  if(T.group==='honorar'&&String(d.empfaenger||'').trim()&&!(it.receipts||[]).length)errors.push('Bitte die Quittung der Person hochladen, an die bar ausgezahlt wurde.');
+  const dt=itemDate(it);
+  if(dt){if(dt>todayKey())errors.push('Das Datum liegt in der Zukunft.');
+    else if(dt<daysAgo(42))warnings.push('Liegt mehr als 6 Wochen zurück (§ 10 Abs. 3 FO). Die Erstattung kann abgelehnt werden.');
+    else if(T.group==='reise'&&quarter(dt)<quarter(todayKey()))warnings.push('Stammt aus einem abgeschlossenen Quartal (§ 12 Abs. 2 FO).');}
+  return{amount:r2((T.sign||1)*Math.max(0,r.amount||0)),detail:r.detail||'',errors,warnings};
+}
+/* Kontierungsvorschlag je Position; Reisekosten und Auslagen folgen dem Konto der Abrechnung */
+function autoKonto(it,claim,user){const d=it.data,bi=BEZIRKE.indexOf((claim.fuer||'').replace('Bezirk ',''))+1;
+  switch(it.type){
+    case 'honA':return bi?'6303'+bi:'63035';
+    case 'honB':return '63038';
+    case 'honC':return d.rolle==='C_TUR'?'63019':kaderOf(d.kader)[2];
+    case 'honE':return '63039';
+    case 'honF':return d.campart||'63041';
+    case 'eigen':return kaderOf(d.kader)[3];
+    case 'sr3':return '68505';
+    case 'sonder':{const x=sonderOf(d.satz);return (x&&x.konto)||claim.konto||''}
+    case 'sr5':{const K=sr5Of(d.klasse);const e=K[0]==='POKAL'?'senior':K[3];if(e==='jugend')return '68501';if(e==='senior')return '68503';const b=bi||BEZIRKE.indexOf(user.profile.bezirk||'')+1;return b?'6652'+b:'63000'}
+    case 'staffel':{if(ligaOf(d.liga)[2]==='ueber')return d.bereich==='Jugend'?'68501':'68503';const b=bi||BEZIRKE.indexOf(user.profile.bezirk||'')+1;return b?'6652'+b:'63000'}
+    case 'pausch':if(d.funktion==='srref')return '63035';if(d.funktion==='sreinsatz')return '68508';if(d.funktion==='staffel')return bi?'6652'+bi:'68503';return claim.konto||user.stdKonto||'';
+  }return claim.konto||'';}
+const itemKonto=(it,claim,user)=>it.konto||autoKonto(it,claim,user);
+function kontoSums(items){const m={};for(const i of items){const k=i.kontoR||i.kontoFinal||'';m[k]=(m[k]||0)+(i.amount||0)}return m}
+function ctxFor(claim,user,exclude){return{user,claim,others:claim.items.filter(o=>o.id!==exclude),
+  claims:state.claims.filter(c=>c.userId===user.id&&c.status!=='entwurf'&&c.id!==claim.id)}}
+
+/* ---------- state ---------- */
+let state,ui={sEdit:null,editor:null,pdf:null,detail:null,dx:null,confirmReset:false,confirmDiscard:false,rateEdit:null,filter:{status:'',fuer:'',q:''},regMsg:null};
+function seed(){
+  const y=new Date().getFullYear(),now=Date.now();
+  const u1={id:'u1',email:'max.mustermann@example.org',pw:'demo1234',role:'user',status:'ehrenamtlich',verified:true,blocked:false,createdAt:daysAgo(120),stdKonto:'63038',
+    profile:{vorname:'Max',nachname:'Mustermann',strasse:'Musterweg',hausnr:'12',plz:'35390',ort:'Gießen',telefon:'0641 123456',kontoinhaber:'Max Mustermann',iban:'DE89370400440532013000',bic:'COBADEFFXXX',bezirk:'Gießen',funktionen:['staffel','erwpraes','srk'],lizenz:'B',srlizenz:'C'}};
+  const u2={id:'u2',email:'lea.beispiel@example.org',pw:'demo1234',role:'user',status:'hauptamtlich',verified:true,blocked:false,createdAt:daysAgo(90),stdKonto:'63015',
+    profile:{vorname:'Lea',nachname:'Beispiel',strasse:'Am Testplatz',hausnr:'3',plz:'60311',ort:'Frankfurt am Main',telefon:'069 987654',kontoinhaber:'Lea Beispiel',iban:'DE02120300000000202051',bic:'BYLADEM1001',bezirk:'',funktionen:['landestrainer'],lizenz:'A',srlizenz:''}};
+  const u0={id:'u0',email:'geschaeftsstelle@hbv-basketball.de',pw:'demo1234',role:'admin',status:'hauptamtlich',verified:true,blocked:false,createdAt:daysAgo(200),
+    profile:{vorname:'Geschäftsstelle',nachname:'HBV',funktionen:['geschaeftsstelle']}};
+  const c1={id:uid(),nr:`${y}-0001`,userId:'u1',status:'ausgezahlt',fuer:'Bezirk Gießen',anlass:'C-Trainer-Ausbildung, Modul 2',von:daysAgo(40),bis:daysAgo(40),konto:'63038',checked:true,
+    sentAt:new Date(now-38*864e5).toISOString(),paidAt:new Date(now-30*864e5).toISOString(),exportedAt:new Date(now-29*864e5).toISOString(),
+    items:[{id:uid(),type:'honB',data:{date:daysAgo(40),rolle:'B1',ue:'6',beschreibung:'C-Trainer Modul 2, Gießen'},receipts:[]},
+           {id:uid(),type:'pkw',data:{date:daysAgo(40),von:'Gießen',nach:'Wetzlar und zurück',km:'34',mitfahrer:''},receipts:[]}]};
+  const c2={id:uid(),nr:`${y}-0002`,userId:'u2',status:'versendet',fuer:'HBV',anlass:'Dienstreise DBB-Tagung',von:daysAgo(10),bis:daysAgo(9),konto:'68160',
+    sentAt:new Date(now-8*864e5).toISOString(),
+    items:[{id:uid(),type:'bahn',data:{date:daysAgo(10),strecke:'Frankfurt – Hagen und zurück',betrag:'89.90',klasse:'2'},receipts:[{id:uid(),name:'Bahnticket.pdf',size:182000,type:'application/pdf'}]},
+           {id:uid(),type:'tagegeld',data:{start:daysAgo(10)+'T07:00',ende:daysAgo(9)+'T19:30',fr:'1',mi:'',ab:''},receipts:[]},
+           {id:uid(),type:'uebernachtung',data:{date:daysAgo(10),hotel:'Hotel am Bahnhof, Hagen',naechte:'1',betrag:'98.00',fruehstueck:true},receipts:[{id:uid(),name:'Hotelrechnung.pdf',size:96000,type:'application/pdf'}]}]};
+  const lg=daysAgo(6),lg2=daysAgo(5);
+  const c3={id:uid(),nr:`${y}-0003`,userId:'u2',status:'versendet',fuer:'HBV',anlass:'LK-Lehrgang weiblich, Grünberg',von:lg,bis:lg2,konto:'63015',
+    sentAt:new Date(now-3*864e5).toISOString(),
+    items:[{id:uid(),type:'eigen',data:{kader:'lkw',date:lg,lehrgang:'LK-Lehrgang weiblich, Grünberg',athleten:'16',tage:'2',betrag:'15'},receipts:[{id:uid(),name:'Teilnehmerliste.pdf',size:64000,type:'application/pdf'}]},
+           {id:uid(),type:'auslage',data:{date:lg,art:'Verpflegung',beschreibung:'Mittagessen Lehrgangsgruppe, 2 Tage',betrag:'236.80'},receipts:[{id:uid(),name:'Kassenbon_Verpflegung.pdf',size:52000,type:'application/pdf'}]},
+           {id:uid(),type:'honC',data:{kader:'lkw',date:lg,rolle:'C_LK',ue:'5',beschreibung:'LK-Lehrgang Grünberg',empfaenger:'Tom Assistent'},receipts:[{id:uid(),name:'Quittung_Assistent_Tag1.pdf',size:41000,type:'application/pdf'}]},
+           {id:uid(),type:'honC',data:{kader:'lkw',date:lg2,rolle:'C_LK',ue:'5',beschreibung:'LK-Lehrgang Grünberg',empfaenger:'Tom Assistent'},receipts:[{id:uid(),name:'Quittung_Assistent_Tag2.pdf',size:41000,type:'application/pdf'}]},
+           {id:uid(),type:'pkw',data:{date:lg,von:'Frankfurt',nach:'Grünberg und zurück',km:'112',mitfahrer:''},receipts:[]}]};
+  const sd=daysAgo(4),sd2=daysAgo(2);
+  const c4={id:uid(),nr:`${y}-0004`,userId:'u1',status:'versendet',fuer:'HBV',anlass:'Schiedsrichtereinsätze Oktober',von:sd,bis:sd2,konto:'63038',
+    sentAt:new Date(now-1*864e5).toISOString(),
+    items:[{id:uid(),type:'sr5',data:{date:sd,klasse:'LLH',heim:'TV Musterstadt',gast:'BC Beispielhausen',spielnr:'4711',verlauf:'gespielt',anreise:'pkw2',km:'64',mitsr:'Paul Pfiff',parken:''},receipts:[]},
+           {id:uid(),type:'sr5',data:{date:sd,klasse:'JOL',heim:'TV Musterstadt',gast:'SG Testdorf',spielnr:'4712',verlauf:'gespielt',verkuerzt:true,anreise:'keine'},receipts:[]},
+           {id:uid(),type:'sr3',data:{date:sd2,tourstop:'3x3 Hessentour Tour Stop 2 (Beispiel)',art:'X3_QUAL',von:'10:00',bis:'17:30',pause:'30',anreise:'pkw',km:'40',parken:'4'},receipts:[{id:uid(),name:'Parkticket_3x3.pdf',size:30000,type:'application/pdf'}]}]};
+  const specials=[
+    {id:'sp1',aktiv:true,name:'SR-Pauschale LV-Turnier (Beispiel)',bereich:'Schiedsrichter',betrag:60,einheit:'tag',von:daysAgo(60),bis:dk(new Date(now+60*864e5)),konto:'68501',fahrt:true,notiz:'Beispiel: mit dem Ausrichter vereinbarte Tagespauschale',personen:[]},
+    {id:'sp2',aktiv:true,name:'Referentenpauschale Trainerfortbildung (Beispiel)',bereich:'Trainer und Lehrwesen',betrag:150,einheit:'pauschal',von:daysAgo(30),bis:'',konto:'63039',fahrt:false,notiz:'Beispiel: individuell vereinbart, nur für Max Mustermann',personen:['u1']}];
+  const s={version:6,specials,users:[u0,u1,u2],claims:[c1,c2,c3,c4],rates:RATE_SEED.map(r=>({...r})),
+    settings:{recipient:'rechnungen@hbv-basketball.de',hbvBank:'',tourstops:['3x3 Hessentour Tour Stop 1 (Beispiel)','3x3 Hessentour Tour Stop 2 (Beispiel)','3x3 Hessentour Tour Stop 3 (Beispiel)','3x3 Hessentour Finale (Beispiel)'],gegenkonto:'33100',berater:'',mandant:'',skl:5},accounts:KONTEN_SEED.map(k=>({...k})),
+    seq:{[y]:4},session:{userId:null,route:'login'}};
+  state=s;
+  for(const c of s.claims){const u=s.users.find(x=>x.id===c.userId);finalize(c,u)}
+  return s;
+}
+function finalize(c,u){
+  c.snapshot={...u.profile,funktionen:[...(u.profile.funktionen||[])],email:u.email};c.confirmedAt=c.confirmedAt||c.sentAt;
+  let t=0;for(const it of c.items){const ev=evalItem(it,ctxFor(c,u,it.id));it.kontoFinal=itemKonto(it,c,u);it.amount=ev.amount;it.detail=ev.detail;t+=ev.amount}c.total=r2(t);
+}
+let storageWarned=false;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){if(!storageWarned){storageWarned=true;toast('Der Testspeicher dieses Browsers ist voll oder gesperrt. Änderungen bleiben nur bis zum Neuladen erhalten.')}}}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.version===6){state=s;return}}catch(e){}seed();save()}
+
+/* ---------- session ---------- */
+const me=()=>state.users.find(u=>u.id===state.session.userId);
+function go(route,extra){state.session.route=route;Object.assign(state.session,extra||{});ui.confirmDiscard=false;save();render();window.scrollTo(0,0)}
+function profileMissing(u){const p=u.profile||{},m=[];
+  [['vorname','Vorname'],['nachname','Nachname'],['strasse','Straße'],['hausnr','Hausnummer'],['plz','PLZ'],['ort','Ort'],['telefon','Telefon'],['kontoinhaber','Kontoinhaber/in'],['iban','IBAN']]
+  .forEach(([k,l])=>{if(!String(p[k]||'').trim())m.push(l)});
+  if(p.iban&&!ibanOk(p.iban))m.push('gültige IBAN');if(p.plz&&!/^\d{5}$/.test(p.plz))m.push('fünfstellige PLZ');return m}
+function getDraft(create){const u=me();let d=state.claims.find(c=>c.userId===u.id&&c.status==='entwurf');
+  if(!d&&create){d={id:uid(),userId:u.id,status:'entwurf',fuer:'HBV',anlass:'',von:'',bis:'',konto:u.stdKonto||'',items:[],createdAt:new Date().toISOString(),confirm:false};state.claims.push(d);save()}return d}
+
+/* ---------- toast ---------- */
+let tt;function toast(m){const t=document.getElementById('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3800)}
+
+/* ---------- render ---------- */
+function render(){
+  const aid=document.activeElement&&document.activeElement.id;
+  const u=me(),r=state.session.route;
+  let body='';
+  if(!u)body=`<div class="gut">${authView(r)}</div>`;
+  else{
+    const nav=u.role==='admin'
+      ?[['a_claims','Abrechnungen'],['a_datev','DATEV-Export'],['a_users','Nutzer'],['a_rates','Sätze'],['a_sonder','Sondersätze'],['a_konten','Kontenplan'],['a_settings','Einstellungen']]
+      :[['list','Meine Abrechnungen'],['new','Neue Abrechnung'],['profile','Mein Profil']];
+    const views={list:listView,new:newView,profile:profileView,sent:sentView,a_claims:aClaims,a_users:aUsers,a_rates:aRates,a_konten:aKonten,a_datev:aDatev,a_settings:aSettings,a_edit:aEdit,a_sonder:aSonder};
+    const v=views[r]||(u.role==='admin'?aClaims:listView);
+    const cur=r==='sent'?'list':r==='a_edit'?'a_claims':r;
+    body=`<div class="shell gut"><nav class="side" aria-label="Navigation">${nav.map(([k,l])=>`<button data-act="nav" data-r="${k}" ${cur===k?'aria-current="page"':''}>${l}</button>`).join('')}</nav><main>${v(u)}</main></div>`;
+  }
+  document.getElementById('app').innerHTML=`
+  <div class="demo gut"><div class="in"><span><b>Testumgebung (Mockup).</b> Keine echten Personen- oder Bankdaten eingeben. Es wird keine E-Mail verschickt. Daten bleiben nur in diesem Browser.</span>
+    <button class="btn small" data-act="reset">${ui.confirmReset?'Wirklich alle Testdaten zurücksetzen?':'Testdaten zurücksetzen'}</button></div></div>
+  <div class="top gut"><div class="in"><div class="brand"><img src="${LOGO}" alt=""><div><b>HBV Abrechnung</b><small>Abrechnungsportal des Hessischen Basketball Verbands</small></div></div>
+    ${u?`<div class="who"><span>${esc(u.profile.vorname)} ${esc(u.profile.nachname)} · <span class="muted">${u.role==='admin'?'Geschäftsstelle':esc(u.profile.bezirk?'Bezirk '+u.profile.bezirk:'HBV')}</span></span><button class="btn small" data-act="logout">Abmelden</button></div>`:''}</div></div>
+  ${body}`;
+  renderLayer();
+  if(aid&&!ui.editor&&!ui.pdf&&!ui.detail){const el=document.getElementById(aid);if(el)el.focus({preventScroll:true})}
+}
+
+/* ----- auth ----- */
+function authView(r){
+  if(r==='register')return`<div class="auth"><div class="card stack"><div><h1>Registrieren</h1><p class="muted">Für alle haupt- und ehrenamtlich Mitarbeitenden im HBV.</p></div>
+    ${ui.regMsg?`<div class="msg err">${esc(ui.regMsg)}</div>`:''}
+    <form data-form="register" class="stack" novalidate>
+      <label class="fld"><span>E-Mail-Adresse</span><input id="r_email" type="email" autocomplete="email" required></label>
+      <label class="fld"><span>Passwort (mindestens 8 Zeichen)</span><input id="r_pw" type="password" autocomplete="new-password" required></label>
+      <label class="fld"><span>Passwort wiederholen</span><input id="r_pw2" type="password" autocomplete="new-password" required></label>
+      <label class="chk"><input id="r_ds" type="checkbox"><span>Ich habe die Datenschutzinformation gelesen und bin mit der Speicherung meiner Daten für die Abrechnung einverstanden.</span></label>
+      <button class="btn primary" type="submit">Konto anlegen</button></form>
+    <p class="muted">Schon registriert? <button class="btn link" data-act="nav" data-r="login">Anmelden</button></p></div></div>`;
+  if(r==='verify')return`<div class="auth"><div class="card stack"><h1>E-Mail bestätigen</h1>
+    <p>Wir haben einen Bestätigungslink an <b>${esc(state.session.verifyEmail)}</b> geschickt. Das Konto ist aktiv, sobald der Link geöffnet wurde.</p>
+    <div class="msg info">In der Testumgebung wird keine E-Mail verschickt. Der folgende Knopf simuliert das Öffnen des Links.</div>
+    <button class="btn primary" data-act="verify">Bestätigungslink öffnen (Simulation)</button></div></div>`;
+  if(r==='forgot')return`<div class="auth"><div class="card stack"><h1>Passwort vergessen</h1>
+    <form data-form="forgot" class="stack"><label class="fld"><span>E-Mail-Adresse</span><input id="fg_email" type="email"></label><button class="btn primary">Link zum Zurücksetzen senden</button></form>
+    <button class="btn link" data-act="nav" data-r="login">Zurück zur Anmeldung</button></div></div>`;
+  return`<div class="auth"><div class="card stack"><div><h1>Anmelden</h1><p class="muted">Mit deinem Konto für das HBV-Abrechnungsportal.</p></div>
+    ${ui.regMsg?`<div class="msg err">${esc(ui.regMsg)}</div>`:''}
+    <form data-form="login" class="stack">
+      <label class="fld"><span>E-Mail-Adresse</span><input id="l_email" type="email" autocomplete="username"></label>
+      <label class="fld"><span>Passwort</span><input id="l_pw" type="password" autocomplete="current-password"></label>
+      <button class="btn primary" type="submit">Anmelden</button></form>
+    <div class="row"><button class="btn link" data-act="nav" data-r="forgot">Passwort vergessen</button><button class="btn link" data-act="nav" data-r="register">Neu registrieren</button></div>
+    <div><h3>Testkonten (Passwort: demo1234)</h3><div class="demo-acc">
+      <button class="btn" data-act="demo" data-u="u1">Max Mustermann · Bezirk Gießen, Staffelleiter, SRK, Schiedsrichter</button>
+      <button class="btn" data-act="demo" data-u="u2">Lea Beispiel · Landestrainerin weiblich</button>
+      <button class="btn" data-act="demo" data-u="u0">Geschäftsstelle · Backend</button></div></div></div></div>`;
+}
+
+/* ----- user: list ----- */
+function statusPill(c){return (c.log&&c.log.length?'<span class="pill warn">korrigiert</span> ':'')+(c.status==='entwurf'?'<span class="pill draft">Entwurf</span>':c.status==='ausgezahlt'?'<span class="pill paid">ausgezahlt</span>':'<span class="pill sent">versendet</span>')}
+function draftTotal(c,u){return c.items.reduce((a,it)=>a+evalItem(it,ctxFor(c,u,it.id)).amount,0)}
+function listView(u){
+  const mine=state.claims.filter(c=>c.userId===u.id).sort((a,b)=>(b.sentAt||'9').localeCompare(a.sentAt||'9'));
+  const miss=profileMissing(u);
+  return`<h1>Meine Abrechnungen</h1><p class="sub">Alle eingereichten Abrechnungen und dein aktueller Entwurf.</p>
+  ${miss.length?`<div class="msg warn" style="margin-bottom:16px">Dein Profil ist noch nicht vollständig (${esc(miss.join(', '))}). Ohne vollständiges Profil kannst du nichts absenden. <button class="btn link" data-act="nav" data-r="profile">Profil ergänzen</button></div>`:''}
+  <div class="row" style="margin-bottom:14px"><button class="btn primary" data-act="nav" data-r="new">Neue Abrechnung</button></div>
+  ${mine.length?`<div class="tbl"><table><thead><tr><th>Nr.</th><th>Eingereicht</th><th>Abrechnung für</th><th>Anlass</th><th class="num">Betrag</th><th>Status</th><th></th></tr></thead><tbody>
+  ${mine.map(c=>`<tr><td class="mono">${c.nr||'–'}</td><td>${c.sentAt?fmtDate(c.sentAt):'–'}</td><td>${esc(c.fuer)}</td><td>${esc(c.anlass)||'<span class="muted">ohne Anlass</span>'}</td>
+    <td class="num">${eur(c.status==='entwurf'?draftTotal(c,u):c.total)}</td><td>${statusPill(c)}</td>
+    <td><div class="row">${c.status==='entwurf'?`<button class="btn small" data-act="nav" data-r="new">Weiter bearbeiten</button>`:`<button class="btn small" data-act="pdf" data-id="${c.id}">PDF ansehen</button><button class="btn small" data-act="copy" data-id="${c.id}">Als Vorlage kopieren</button>`}</div></td></tr>`).join('')}
+  </tbody></table></div>`:`<div class="card empty">Noch keine Abrechnungen. Leg mit „Neue Abrechnung“ die erste an.</div>`}`;
+}
+
+/* ----- user: new claim ----- */
+function claimIssues(c,u){
+  const errors=[],warnings=[];const miss=profileMissing(u);
+  if(miss.length)errors.push(`Profil unvollständig: ${miss.join(', ')}.`);
+  if(!c.anlass.trim())errors.push('Anlass / Maßnahme fehlt.');
+  if(!c.von)errors.push('Zeitraum „von“ fehlt.');
+  if(c.bis&&c.von&&c.bis<c.von)errors.push('Das Ende des Zeitraums liegt vor dem Beginn.');
+  if(!c.konto)errors.push('Aufwandskonto (Kontierung) fehlt.');
+  if(!c.items.length)errors.push('Es gibt noch keine Position.');
+  if(c.items.some(i=>i.type==='sr5'||i.type==='sr3')&&c.items.some(i=>i.type==='tagegeld'))warnings.push('Für Schiedsrichtereinsätze werden keine Tagegelder gezahlt (§ 21 Abs. 1 SRO).');
+  c.items.forEach((it,i)=>{const ev=evalItem(it,ctxFor(c,u,it.id));ev.errors.forEach(e=>errors.push(`Position ${i+1}: ${e}`));ev.warnings.forEach(w=>warnings.push(`Position ${i+1}: ${w}`))});
+  return{errors,warnings};
+}
+function newView(u){
+  const c=getDraft(true);const iss=claimIssues(c,u);let total=0;
+  const rows=c.items.map((it,i)=>{const ev=evalItem(it,ctxFor(c,u,it.id));total+=ev.amount;const T=TYPES[it.type];
+    return`<tr><td>${i+1}</td><td>${fmtDate(itemDate(it))}</td><td><b>${esc(T.label)}</b><br><span class="muted">${esc(descOf(it))}</span>
+      <div class="row" style="margin-top:4px">${ev.errors.length?`<span class="pill err">${ev.errors.length} Fehler</span>`:''}${ev.warnings.length?`<span class="pill warn">Hinweis</span>`:''}${T.beleg!=='none'?`<span class="pill ${it.receipts.length?'paid':(T.beleg==='pflicht'?'err':'draft')}">${it.receipts.length} Beleg(e)</span>`:''}</div></td>
+      <td class="muted" style="font-size:13.5px">${esc(ev.detail)}<br>Konto ${esc(kontoLabel(itemKonto(it,c,u))||'–')}</td><td class="num">${eur(ev.amount)}</td>
+      <td><div class="row"><button class="btn small" data-act="editItem" data-id="${it.id}">Bearbeiten</button><button class="btn small danger" data-act="delItem" data-id="${it.id}">Löschen</button></div></td></tr>`}).join('');
+  const opts=['HBV',...BEZIRKE.map(b=>'Bezirk '+b)];
+  const cc=`<label class="fld wide"><span>Aufwandskonto (Kontierung)</span><select id="h_konto" data-h="konto">${kontoOptions(c.konto,'header')}</select><small class="muted">Gilt für alle Positionen, bei denen nichts anderes gewählt ist. Honorare und Pauschalen werden automatisch passend kontiert.</small></label>`;
+  return`<h1>Neue Abrechnung</h1><p class="sub">Der Entwurf wird automatisch gespeichert. </p>
+  <div class="split"><div class="stack">
+    <section class="card"><h2>Kopfdaten</h2><div class="grid">
+      <label class="fld"><span>Abrechnung für</span><select id="h_fuer" data-h="fuer">${opts.map(o=>`<option ${c.fuer===o?'selected':''}>${o}</option>`).join('')}</select></label>
+      <label class="fld"><span>Zeitraum von</span><input id="h_von" type="date" data-h="von" value="${esc(c.von)}"></label>
+      <label class="fld"><span>bis</span><input id="h_bis" type="date" data-h="bis" value="${esc(c.bis)}"></label>
+      ${cc}
+      <label class="fld wide"><span>Anlass / Maßnahme</span><input id="h_anlass" data-h="anlass" value="${esc(c.anlass)}" placeholder="z. B. C-Trainer-Ausbildung Frankfurt, Modul 3"></label></div></section>
+    <section class="card stack"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Positionen</h2><button class="btn primary" data-act="addItem">Position hinzufügen</button></div>
+      ${c.items.length?`<div class="tbl"><table><thead><tr><th>#</th><th>Datum</th><th>Position</th><th>Berechnung</th><th class="num">Betrag</th><th></th></tr></thead><tbody>${rows}</tbody>
+        <tfoot><tr><td colspan="4">Summe</td><td class="num">${eur(total)}</td><td></td></tr></tfoot></table></div>`:`<div class="empty">Noch keine Positionen. Füge Fahrten, Tagegeld, Honorare oder Auslagen hinzu.</div>`}
+    </section></div>
+    <aside class="card stack sticky"><div><div class="muted">${total<0?'An den HBV zu überweisen':'Auszahlungsbetrag'}</div><div class="total">${eur(Math.abs(total))}</div></div>
+      ${total<0?`<div class="msg info">Die Eigenbeteiligungen sind höher als die Ausgaben. Den Betrag bitte an den HBV überweisen, Verwendungszweck: Abrechnungsnummer.</div>`:''}
+      ${iss.errors.length?`<div class="msg err"><b>Vor dem Absenden zu klären</b><ul>${iss.errors.map(e=>`<li>${esc(e)}</li>`).join('')}</ul></div>`:`<div class="msg ok">Alles vollständig.</div>`}
+      ${iss.warnings.length?`<div class="msg warn"><b>Hinweise</b><ul>${iss.warnings.map(e=>`<li>${esc(e)}</li>`).join('')}</ul></div>`:''}
+      <label class="chk"><input type="checkbox" id="h_confirm" data-act-change="confirm" ${c.confirm?'checked':''}><span>Ich versichere die Richtigkeit und Vollständigkeit meiner Angaben. Der Haken ersetzt meine Unterschrift.</span></label>
+      <button class="btn" data-act="pdf" data-id="${c.id}">PDF-Vorschau</button>
+      <button class="btn primary" data-act="submit" ${iss.errors.length||!c.confirm?'disabled':''}>Verbindlich absenden</button>
+      <p class="muted" style="font-size:13px;margin:0">Geht als PDF an ${esc(state.settings.recipient)}, mit Kopie an ${esc(u.email)}.</p>
+      <button class="btn small danger" data-act="discard">${ui.confirmDiscard?'Wirklich verwerfen?':'Entwurf verwerfen'}</button></aside></div>`;
+}
+
+/* ----- user: sent ----- */
+function mailParts(c){
+  const p=c.snapshot;const pdfs=c.items.flatMap(it=>it.receipts).map(r=>r.name);
+  return{to:state.settings.recipient,cc:p.email,subject:`Abrechnung ${c.nr} – ${p.nachname}, ${p.vorname} – ${c.fuer}`,att:[`Abrechnung_${c.nr}.pdf`,...pdfs],
+    body:`Neue Abrechnung über das HBV-Abrechnungsportal.\n\nNummer: ${c.nr}\nVon: ${p.vorname} ${p.nachname}${funktionenText(p.funktionen)?' ('+funktionenText(p.funktionen)+')':''}\nAbrechnung für: ${c.fuer}\nAnlass: ${c.anlass}\n${c.total<0?'An den HBV zu überweisen':'Auszahlungsbetrag'}: ${eur(Math.abs(c.total))}\n\nDie Abrechnung (mit eingebetteten Belegen) und alle Originalbelege sind angehängt.`};
+}
+function mailHTML(c){const m=mailParts(c);return`<div class="mail"><div class="mh"><b>Von</b><span>HBV-Abrechnungsportal &lt;portal@hbv-basketball.de&gt;</span><b>An</b><span>${esc(m.to)}</span><b>Kopie</b><span>${esc(m.cc)}</span><b>Betreff</b><span>${esc(m.subject)}</span></div>
+  <div class="mb">${esc(m.body)}</div><div class="att">${m.att.map(a=>`<span>📎 ${esc(a)}</span>`).join('')}</div></div>`}
+function sentView(u){const c=state.claims.find(x=>x.id===state.session.sentId);if(!c)return listView(u);
+  return`<h1>Abrechnung ${c.nr} versendet</h1><p class="sub">In der echten Version geht jetzt diese E-Mail an die Geschäftsstelle. Hier wird sie nur angezeigt.</p>
+  <div class="stack">${mailHTML(c)}<div class="row"><button class="btn primary" data-act="pdf" data-id="${c.id}">PDF ansehen</button><button class="btn" data-act="nav" data-r="list">Zu meinen Abrechnungen</button></div></div>`}
+
+/* ----- user: profile ----- */
+function profileView(u){const p=u.profile;const miss=profileMissing(u);
+  const f=(k,l,extra='')=>`<label class="fld"><span>${l}</span><input id="p_${k}" name="${k}" value="${esc(p[k])}" ${extra}></label>`;
+  return`<h1>Mein Profil</h1><p class="sub">Diese Angaben werden in jede Abrechnung übernommen. Bankdaten werden in der echten Version verschlüsselt gespeichert.</p>
+  ${miss.length?`<div class="msg warn" style="margin-bottom:16px">Noch offen: ${esc(miss.join(', '))}</div>`:`<div class="msg ok" style="margin-bottom:16px">Profil vollständig.</div>`}
+  <form data-form="profile" class="stack">
+  <section class="card"><h2>Person</h2><div class="grid">${f('vorname','Vorname','autocomplete="given-name"')}${f('nachname','Nachname','autocomplete="family-name"')}${f('strasse','Straße','autocomplete="address-line1"')}${f('hausnr','Hausnummer')}
+    ${f('plz','PLZ','inputmode="numeric" maxlength="5" autocomplete="postal-code"')}${f('ort','Ort','autocomplete="address-level2"')}${f('telefon','Telefon','type="tel" autocomplete="tel"')}
+    <label class="fld"><span>E-Mail (Anmeldung)</span><input id="p_email" value="${esc(u.email)}" disabled></label></div></section>
+  <section class="card"><h2>Bankverbindung</h2><div class="grid">${f('kontoinhaber','Kontoinhaber/in')}
+    <label class="fld"><span>IBAN</span><input id="p_iban" name="iban" value="${esc(ibanFmt(p.iban))}" class="mono" autocomplete="off"><small id="ibanHint" class="${p.iban&&!ibanOk(p.iban)?'':'muted'}" style="color:${p.iban&&!ibanOk(p.iban)?'var(--err)':''}">${p.iban?(ibanOk(p.iban)?'IBAN gültig':'IBAN ungültig, bitte prüfen'):'wird beim Speichern geprüft'}</small></label>
+    ${f('bic','BIC (optional bei deutschen Konten)','class="mono"')}</div></section>
+  <section class="card"><h2>Tätigkeit im HBV</h2><div class="grid">
+    <label class="fld"><span>Bezirk</span><select id="p_bezirk" name="bezirk"><option value="">kein Bezirk</option>${BEZIRKE.map(b=>`<option ${p.bezirk===b?'selected':''}>${b}</option>`).join('')}</select></label>
+    <label class="fld"><span>Trainerlizenz</span><select id="p_lizenz" name="lizenz">${Object.entries(LIZENZEN).map(([k,l])=>`<option value="${k}" ${(p.lizenz||'')===k?'selected':''}>${l}</option>`).join('')}</select></label>
+    <label class="fld"><span>Schiedsrichterlizenz</span><select id="p_srlizenz" name="srlizenz">${Object.entries(SR_LIZENZEN).map(([k,l])=>`<option value="${k}" ${(p.srlizenz||'')===k?'selected':''}>${l}</option>`).join('')}</select></label></div>
+    <h3 style="margin-top:16px">Funktionen im HBV</h3><p class="muted" style="margin:0 0 6px">Mehrfachauswahl möglich.</p><div class="grid">${Object.entries(FUNKTIONEN_WEITERE).map(([k,l])=>`<label class="chk"><input type="checkbox" id="p_fn_${k}" name="fn_${k}" ${(p.funktionen||[]).includes(k)?'checked':''}><span>${l}</span></label>`).join('')}</div>
+    <h3 style="margin-top:16px">Funktionen mit Pauschale (§ 22 FO)</h3><div class="grid">${Object.entries(FUNKTIONEN_22).map(([k,l])=>`<label class="chk"><input type="checkbox" id="p_fn_${k}" name="fn_${k}" ${(p.funktionen||[]).includes(k)?'checked':''}><span>${l}</span></label>`).join('')}</div></section>
+  <div class="row"><button class="btn primary" type="submit">Profil speichern</button></div></form>`}
+
+/* ----- admin ----- */
+function userName(id){const u=state.users.find(x=>x.id===id);return u?`${u.profile.nachname}, ${u.profile.vorname}`:'?'}
+function aClaims(){
+  const f=ui.filter;let list=state.claims.filter(c=>c.status!=='entwurf');
+  if(f.status)list=list.filter(c=>c.status===f.status);if(f.fuer)list=list.filter(c=>c.fuer===f.fuer);
+  if(f.q){const q=f.q.toLowerCase();list=list.filter(c=>(userName(c.userId)+' '+c.anlass+' '+c.nr).toLowerCase().includes(q))}
+  list.sort((a,b)=>b.sentAt.localeCompare(a.sentAt));
+  const open=state.claims.filter(c=>c.status==='versendet');
+  return`<h1>Abrechnungen</h1><p class="sub">Alle eingegangenen Abrechnungen. Offen: ${open.length} über ${eur(open.reduce((a,c)=>a+c.total,0))}.</p>
+  <div class="card" style="margin-bottom:14px"><div class="grid">
+    <label class="fld"><span>Status</span><select id="f_status" data-filter="status"><option value="">alle</option><option value="versendet" ${f.status==='versendet'?'selected':''}>versendet (offen)</option><option value="ausgezahlt" ${f.status==='ausgezahlt'?'selected':''}>ausgezahlt</option></select></label>
+    <label class="fld"><span>Abrechnung für</span><select id="f_fuer" data-filter="fuer"><option value="">alle</option>${['HBV',...BEZIRKE.map(b=>'Bezirk '+b)].map(o=>`<option ${f.fuer===o?'selected':''}>${o}</option>`).join('')}</select></label>
+    <label class="fld"><span>Suche</span><input id="f_q" data-filter="q" value="${esc(f.q)}" placeholder="Name, Anlass, Nummer"></label></div></div>
+  ${list.length?`<div class="tbl"><table><thead><tr><th>Nr.</th><th>Eingang</th><th>Person</th><th>Für</th><th>Anlass</th><th class="num">Betrag</th><th>Status</th><th>DATEV</th><th></th></tr></thead><tbody>
+  ${list.map(c=>`<tr><td class="mono">${c.nr}</td><td>${fmtDate(c.sentAt)}</td><td>${esc(userName(c.userId))}<br><span class="muted" style="font-size:13px">${esc(funktionenText(c.snapshot.funktionen))}</span></td><td>${esc(c.fuer)}</td><td>${esc(c.anlass)}</td><td class="num">${eur(c.total)}</td>
+    <td>${statusPill(c)}${c.paidAt?`<br><span class="muted" style="font-size:12.5px">${fmtDate(c.paidAt)}</span>`:''}</td>
+    <td>${c.exportedAt?`<span class="pill paid">${fmtDate(c.exportedAt)}</span>`:'<span class="pill draft">offen</span>'}${c.changedAfterExport?'<br><span class="pill warn">nach Export geändert</span>':''}${c.checked?'<br><span class="muted" style="font-size:12.5px">Kontierung geprüft</span>':''}</td>
+    <td><div class="row"><button class="btn small" data-act="pdf" data-id="${c.id}">PDF</button><button class="btn small" data-act="adminEdit" data-id="${c.id}">Bearbeiten</button><button class="btn small" data-act="detail" data-id="${c.id}">Kontierung</button>${c.status==='versendet'?`<button class="btn small" data-act="paid" data-id="${c.id}">Als ausgezahlt markieren</button>`:`<button class="btn small" data-act="unpaid" data-id="${c.id}">Zurücksetzen</button>`}</div></td></tr>`).join('')}
+  </tbody></table></div>`:`<div class="card empty">Keine Abrechnungen für diesen Filter.</div>`}`;
+}
+function aUsers(){const list=state.users.filter(u=>u.role!=='admin');
+  return`<h1>Nutzer</h1><p class="sub">Funktionen und Lizenzen pflegen die Nutzer im Profil. Die Geschäftsstelle kann ein Standardkonto hinterlegen, mit dem neue Abrechnungen vorbelegt werden.</p>
+  <div class="tbl"><table><thead><tr><th>Name</th><th>E-Mail</th><th>Bezirk</th><th>Registriert</th><th>Profil</th><th>Funktionen und Lizenzen</th><th>Standardkonto</th><th>Gesperrt</th></tr></thead><tbody>
+  ${list.map(u=>`<tr><td>${esc(u.profile.nachname||'–')}, ${esc(u.profile.vorname||'')}</td><td>${esc(u.email)}${u.verified?'':' <span class="pill warn">nicht bestätigt</span>'}</td><td>${esc(u.profile.bezirk||'–')}</td><td>${fmtDate(u.createdAt)}</td>
+    <td>${profileMissing(u).length?'<span class="pill warn">unvollständig</span>':'<span class="pill paid">vollständig</span>'}</td>
+    <td style="font-size:13.5px">${esc(funktionenText(u.profile.funktionen))||'–'}${u.profile.lizenz?`<br><span class="muted">Trainer: ${LIZENZEN[u.profile.lizenz]}</span>`:''}${u.profile.srlizenz?`<br><span class="muted">SR: ${SR_LIZENZEN[u.profile.srlizenz]}</span>`:''}</td>
+    <td><select id="uk_${u.id}" data-ukonto="${u.id}" style="min-width:230px">${kontoOptions(u.stdKonto||'','none')}</select></td><td><input type="checkbox" id="ub_${u.id}" data-ublock="${u.id}" ${u.blocked?'checked':''} aria-label="Konto sperren"></td></tr>`).join('')}
+  </tbody></table></div>`}
+function aRates(){
+  const codes=[...new Set(state.rates.map(r=>r.code))];const areas={};codes.forEach(c=>{const r=rateRow(c);(areas[r.area]=areas[r.area]||[]).push(c)});
+  return`<h1>Sätze</h1><p class="sub">Ein neuer Satz gilt ab dem eingetragenen Datum. Ältere Positionen rechnen weiter mit dem Satz, der an ihrem Datum galt.</p>
+  <div class="tbl"><table><thead><tr><th>Bereich</th><th>Bezeichnung</th><th class="num">Aktueller Satz</th><th>je</th><th>Höchstmenge</th><th>Gültig ab</th><th></th></tr></thead><tbody>
+  ${Object.entries(areas).map(([a,cs])=>cs.map((c,i)=>{const r=rateRow(c),hist=state.rates.filter(x=>x.code===c).sort((x,y)=>y.validFrom.localeCompare(x.validFrom));
+    const future=hist.filter(x=>x.validFrom>todayKey());
+    return`<tr><td>${i===0?`<b>${esc(a)}</b>`:''}</td><td>${esc(r.label)}${future.length?`<br><span class="pill warn">ab ${fmtDate(future[future.length-1].validFrom)}: ${eur(future[future.length-1].value)}</span>`:''}${hist.length>1?`<br><span class="muted" style="font-size:12.5px">${hist.length} Versionen</span>`:''}</td>
+      <td class="num">${eur(r.value)}</td><td>${esc(r.unit)}</td><td>${r.max??'–'}</td><td>${fmtDate(r.validFrom)}</td>
+      <td>${ui.rateEdit===c?`<form data-form="rate" data-code="${c}" class="row"><input id="rv_${c}" name="value" type="number" step="0.01" min="0" style="width:90px" value="${r.value}" aria-label="Neuer Satz"><input id="rd_${c}" name="from" type="date" style="width:150px" value="${todayKey()}" aria-label="Gültig ab"><button class="btn small primary">Speichern</button><button type="button" class="btn small" data-act="rateCancel">Abbrechen</button></form>`
+        :`<button class="btn small" data-act="rateEdit" data-code="${c}">Neuer Satz</button>`}</td></tr>`}).join('')).join('')}
+  </tbody></table></div>`}
+function aKonten(){
+  return`<h1>Kontenplan</h1><p class="sub">Aufwandskonten aus dem Kontennachweis zum Jahresabschluss 2025 (vorläufig). Nur aktive Konten erscheinen in den Auswahllisten. Kontonummern sind fünfstellig: „6303 1“ wird als 63031 exportiert.</p>
+  <div class="stack"><div class="tbl"><table><thead><tr><th>Bereich</th><th>Konto</th><th>Bezeichnung</th><th>Aktiv</th></tr></thead><tbody>
+  ${KGRUPPEN.map(g=>state.accounts.filter(a=>a.gruppe===g).map((a,i)=>`<tr><td>${i===0?`<b>${esc(g)}</b>`:''}</td><td class="mono">${fmtKonto(a.nr)}</td><td>${esc(a.name)}</td><td><input type="checkbox" id="ka_${a.nr}" data-kaktiv="${a.nr}" ${a.aktiv?'checked':''} aria-label="Konto aktiv"></td></tr>`).join('')).join('')}
+  </tbody></table></div>
+  <form data-form="konto" class="card stack"><h2 style="margin:0">Konto hinzufügen</h2><div class="grid">
+    <label class="fld"><span>Kontonummer (5-stellig)</span><input id="kn_nr" name="nr" inputmode="numeric" maxlength="5" placeholder="z. B. 63036"></label>
+    <label class="fld"><span>Bezeichnung</span><input id="kn_name" name="kname"></label>
+    <label class="fld"><span>Bereich</span><select id="kn_gr" name="gruppe">${KGRUPPEN.map(g=>`<option>${esc(g)}</option>`).join('')}</select></label></div>
+    <div class="row"><button class="btn primary">Hinzufügen</button></div></form></div>`}
+
+/* ---------- DATEV ---------- */
+function dxState(){if(!ui.dx)ui.dx={von:new Date().getFullYear()+'-01-01',bis:todayKey(),onlyNew:true,agg:true};return ui.dx}
+const ddmm=d=>d.slice(8,10)+d.slice(5,7);
+function datevRows(){const {von,bis,onlyNew,agg}=dxState(),S=state.settings,rows=[];
+  const cl=state.claims.filter(c=>c.status!=='entwurf'&&c.sentAt&&c.sentAt.slice(0,10)>=von&&c.sentAt.slice(0,10)<=bis&&(!onlyNew||!c.exportedAt)).sort((a,b)=>a.sentAt.localeCompare(b.sentAt));
+  for(const c of cl){const p=c.snapshot,who=`${p.nachname}, ${p.vorname}`,datum=c.sentAt.slice(0,10);
+    const push=(konto,umsatz,text)=>{if(Math.abs(umsatz)>=0.005)rows.push({claimId:c.id,sh:umsatz<0?'H':'S',umsatz:r2(Math.abs(umsatz)),konto,gegen:S.gegenkonto,datum,beleg1:c.nr,text:text.slice(0,60),name:who,fuer:c.fuer})};
+    if(agg){const m={};for(const it of c.items)m[it.kontoFinal]=(m[it.kontoFinal]||0)+it.amount;for(const [k,v] of Object.entries(m))push(k,v,`Abr. ${c.nr} ${who}`)}
+    else for(const it of c.items)push(it.kontoFinal,it.amount,`${c.nr} ${p.nachname} ${TYPES[it.type].label}`)}
+  return rows}
+const DATEV_HEAD=['Umsatz (ohne Soll/Haben-Kz)','Soll/Haben-Kennzeichen','WKZ Umsatz','Kurs','Basis-Umsatz','WKZ Basis-Umsatz','Konto','Gegenkonto (ohne BU-Schlüssel)','BU-Schlüssel','Belegdatum','Belegfeld 1','Belegfeld 2','Skonto','Buchungstext'];
+function buildXlsx(rows){
+  const a1=[DATEV_HEAD,...rows.map(r=>[r.umsatz,r.sh,'EUR','','','',Number(r.konto),Number(r.gegen),'',ddmm(r.datum),r.beleg1,'','',r.text])];
+  const ws=XLSX.utils.aoa_to_sheet(a1);rows.forEach((r,i)=>{const c=ws['A'+(i+2)];if(c)c.z='#,##0.00'});
+  ws['!cols']=[{wch:14},{wch:8},{wch:6},{wch:5},{wch:6},{wch:6},{wch:9},{wch:11},{wch:6},{wch:10},{wch:12},{wch:8},{wch:6},{wch:44}];
+  const a2=[['Belegdatum','Abrechnung','Name','Abrechnung für','Konto','Kontobezeichnung','Gegenkonto','Soll/Haben','Betrag','Buchungstext'],
+    ...rows.map(r=>[fmtDate(r.datum),r.beleg1,r.name,r.fuer,fmtKonto(r.konto),kontoName(r.konto),fmtKonto(r.gegen),r.sh,r.umsatz,r.text])];
+  const ws2=XLSX.utils.aoa_to_sheet(a2);rows.forEach((r,i)=>{const c=ws2['I'+(i+2)];if(c)c.z='#,##0.00 "€"'});
+  ws2['!cols']=[{wch:11},{wch:11},{wch:22},{wch:16},{wch:9},{wch:36},{wch:10},{wch:9},{wch:11},{wch:44}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Buchungsstapel');XLSX.utils.book_append_sheet(wb,ws2,'Übersicht');
+  return new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})]);
+}
+function buildExtf(rows){const S=state.settings,d=dxState(),n=new Date(),pad=x=>String(x).padStart(2,'0');
+  const ts=`${n.getFullYear()}${pad(n.getMonth()+1)}${pad(n.getDate())}${pad(n.getHours())}${pad(n.getMinutes())}${pad(n.getSeconds())}000`;
+  const q=x=>`"${String(x).replace(/"/g,'""')}"`;
+  const h1=['"EXTF"',700,21,'"Buchungsstapel"',13,ts,'','"RE"','""','""',S.berater||'',S.mandant||'',d.von.slice(0,4)+'0101',S.skl||5,d.von.replace(/-/g,''),d.bis.replace(/-/g,''),q('HBV-Abrechnungsportal'),'""',1,0,0,'"EUR"'].join(';');
+  const lines=rows.map(r=>[r.umsatz.toFixed(2).replace('.',','),`"${r.sh}"`,'"EUR"','','','',r.konto,r.gegen,'""',ddmm(r.datum),q(r.beleg1),'""','',q(r.text)].join(';'));
+  return [h1,DATEV_HEAD.join(';'),...lines].join('\r\n')+'\r\n';
+}
+function encode1252(str){const m={'€':0x80,'‚':0x82,'„':0x84,'…':0x85,'‘':0x91,'’':0x92,'“':0x93,'”':0x94,'–':0x96,'—':0x97};
+  const out=new Uint8Array(str.length);for(let i=0;i<str.length;i++){const ch=str[i],c=str.charCodeAt(i);out[i]=c<256?c:(m[ch]??0x3F)}return out}
+async function saveFile(filename,blob){let dl=null;
+  try{dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null}catch(e){dl=null}
+  if(dl){try{await dl.save({filename,data:blob});toast(`${filename} gespeichert.`)}catch(e){toast(e&&e.code==='declined'?'Speichern abgebrochen.':'Die Datei konnte in dieser Ansicht nicht gespeichert werden.')}return}
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000)}
+function aSonder(){const list=state.specials||[],e=ui.sEdit,x=e&&e!=='new'?sonderOf(e):null,used=x?sonderUsed(x.id):false;
+  const users=state.users.filter(u=>u.role!=='admin');
+  const form=e?`<form data-form="sonder" class="card stack"><h2 style="margin:0">${x?'Sondersatz bearbeiten':'Neuer Sondersatz'}</h2><div class="grid">
+    <label class="fld wide"><span>Bezeichnung</span><input id="so_name" name="name" value="${esc(x?x.name:'')}" placeholder="z. B. SR-Pauschale LV-Turnier U16 in Gießen"></label>
+    <label class="fld"><span>Bereich</span><select id="so_ber" name="bereich">${S_BEREICH.map(b=>`<option ${x&&x.bereich===b?'selected':''}>${b}</option>`).join('')}</select></label>
+    <label class="fld"><span>Betrag in €</span><input id="so_bet" name="betrag" type="number" step="0.01" min="0" value="${x?x.betrag:''}" ${used?'disabled':''}>${used?'<small class="muted">Schon in eingereichten Abrechnungen verwendet. Für einen neuen Betrag bitte einen neuen Sondersatz anlegen.</small>':''}</label>
+    <label class="fld"><span>Einheit</span><select id="so_ein" name="einheit" ${used?'disabled':''}>${S_EINHEIT.map(([k,l])=>`<option value="${k}" ${x&&x.einheit===k?'selected':''}>${l}</option>`).join('')}</select></label>
+    <label class="fld"><span>Gültig von</span><input id="so_von" name="von" type="date" value="${x?x.von:todayKey()}"></label>
+    <label class="fld"><span>Gültig bis (optional)</span><input id="so_bis" name="bis" type="date" value="${x?x.bis||'':''}"></label>
+    <label class="fld wide"><span>Aufwandskonto</span><select id="so_konto" name="konto">${kontoOptions(x?x.konto:'','header')}</select></label>
+    <label class="chk wide"><input type="checkbox" id="so_fahrt" name="fahrt" ${!x||x.fahrt?'checked':''}><span>Fahrtkosten können zusätzlich abgerechnet werden</span></label>
+    <label class="fld wide"><span>Vereinbarung / Notiz</span><input id="so_notiz" name="notiz" value="${esc(x?x.notiz||'':'')}" placeholder="z. B. Absprache mit dem Ausrichter vom 12.09."></label></div>
+    <div><h3>Gilt für</h3><p class="muted" style="margin:0 0 6px">Ohne Auswahl können alle den Satz nutzen.</p><div class="grid">${users.map(u=>`<label class="chk"><input type="checkbox" id="so_p_${u.id}" name="p_${u.id}" ${x&&(x.personen||[]).includes(u.id)?'checked':''}><span>${esc(u.profile.nachname||u.email)}, ${esc(u.profile.vorname||'')}</span></label>`).join('')}</div></div>
+    <div class="row"><button class="btn primary">Speichern</button><button type="button" class="btn" data-act="sCancel">Abbrechen</button></div></form>`:'';
+  return`<div class="row" style="justify-content:space-between;margin-bottom:4px"><h1 style="margin:0">Sondersätze</h1>${e?'':'<button class="btn primary" data-act="sNew">Neuer Sondersatz</button>'}</div>
+  <p class="sub">Individuell vereinbarte Sätze, zum Beispiel Schiedsrichterpauschalen bei Landesverbandsturnieren. Aktive Sätze erscheinen bei den berechtigten Personen als Positionsart „Vereinbarter Sondersatz“.</p>
+  <div class="stack">${form}
+  ${list.length?`<div class="tbl"><table><thead><tr><th>Bezeichnung</th><th>Bereich</th><th class="num">Satz</th><th>Gültig</th><th>Gilt für</th><th>Konto</th><th>Aktiv</th><th></th></tr></thead><tbody>
+  ${list.map(x=>`<tr><td><b>${esc(x.name)}</b>${x.notiz?`<br><span class="muted" style="font-size:13px">${esc(x.notiz)}</span>`:''}${x.fahrt?'<br><span class="pill draft">+ Fahrtkosten</span>':''}</td><td>${esc(x.bereich)}</td>
+    <td class="num">${eur(x.betrag)}<br><span class="muted" style="font-size:12.5px">${einheitTxt(x.einheit)}</span></td><td style="white-space:nowrap">${fmtDate(x.von)}${x.bis?' – '+fmtDate(x.bis):' – offen'}</td>
+    <td>${x.personen&&x.personen.length?x.personen.map(id=>esc(userName(id))).join('<br>'):'alle'}</td><td class="mono">${fmtKonto(x.konto)}</td>
+    <td><input type="checkbox" id="sa_${x.id}" data-saktiv="${x.id}" ${x.aktiv?'checked':''} aria-label="Sondersatz aktiv"></td>
+    <td><button class="btn small" data-act="sEdit" data-id="${x.id}">Bearbeiten</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="card empty">Noch keine Sondersätze.</div>'}</div>`}
+function aEdit(){const c=edClaim();if(!c)return aClaims();const u=ownerOf(c),p=c.snapshot,opts=['HBV',...BEZIRKE.map(b=>'Bezirk '+b)];
+  if(ui.adminReason===undefined)ui.adminReason='';
+  const rows=c.items.map((it,i)=>{const T=TYPES[it.type];return`<tr><td>${i+1}</td><td>${fmtDate(itemDate(it))}</td><td><b>${esc(T.label)}</b><br><span class="muted">${esc(descOf(it))}</span>${it.receipts.length?`<br><span class="pill paid">${it.receipts.length} Beleg(e)</span>`:''}</td>
+    <td class="muted" style="font-size:13.5px">${esc(it.detail)}<br>Konto ${esc(kontoLabel(it.kontoFinal)||'–')}</td><td class="num">${eur(it.amount)}</td>
+    <td><div class="row"><button class="btn small" data-act="editItem" data-id="${it.id}">Bearbeiten</button><button class="btn small danger" data-act="delItem" data-id="${it.id}">Löschen</button></div></td></tr>`}).join('');
+  const log=(c.log||[]).slice().reverse();
+  const corrMail=`<div class="mail"><div class="mh"><b>An</b><span>${esc(p.email)}</span><b>Kopie</b><span>${esc(state.settings.recipient)}</span><b>Betreff</b><span>Korrigierte Abrechnung ${esc(c.nr)} – ${esc(p.nachname)}, ${esc(p.vorname)}</span></div>
+    <div class="mb">Die Geschäftsstelle hat deine Abrechnung ${esc(c.nr)} geprüft und korrigiert.\n\nUrsprünglicher Betrag: ${eur(c.originalTotal??c.total)}\nNeuer Betrag: ${eur(c.total)}\n\nÄnderungen:\n${(c.log||[]).map(l=>l.what.map(w=>'• '+w).join('\n')+(l.reason?`\n  Grund: ${l.reason}`:'')).join('\n')}\n\nDie korrigierte Abrechnung ist angehängt.</div>
+    <div class="att"><span>📎 Abrechnung_${esc(c.nr)}_korrigiert.pdf</span></div></div>`;
+  return`<div class="row" style="justify-content:space-between;margin-bottom:4px"><h1 style="margin:0">Abrechnung ${esc(c.nr)} korrigieren</h1><button class="btn" data-act="nav" data-r="a_claims">Zurück zur Liste</button></div>
+  <p class="sub">${esc(p.nachname)}, ${esc(p.vorname)}${funktionenText(p.funktionen)?' ('+esc(funktionenText(p.funktionen))+')':''} · eingegangen am ${fmtDate(c.sentAt)} · ${statusPill(c)}</p>
+  ${c.changedAfterExport?`<div class="msg warn" style="margin-bottom:14px">Diese Abrechnung war schon an DATEV übergeben. Die Differenz von ${eur(c.total-(c.totalAtExport??c.originalTotal??c.total))} muss in DATEV nachgebucht werden.</div>`:''}
+  <div class="split"><div class="stack">
+    <section class="card"><label class="fld"><span>Grund der Korrektur (wird bei jeder Änderung protokolliert)</span><input id="a_reason" value="${esc(ui.adminReason)}" placeholder="z. B. Kilometer laut Routenplaner angepasst"></label></section>
+    <section class="card"><h2>Kopfdaten</h2><div class="grid">
+      <label class="fld"><span>Abrechnung für</span><select id="ah_fuer" data-ah="fuer">${opts.map(o=>`<option ${c.fuer===o?'selected':''}>${o}</option>`).join('')}</select></label>
+      <label class="fld"><span>Zeitraum von</span><input id="ah_von" type="date" data-ah="von" value="${esc(c.von)}"></label>
+      <label class="fld"><span>bis</span><input id="ah_bis" type="date" data-ah="bis" value="${esc(c.bis)}"></label>
+      <label class="fld wide"><span>Aufwandskonto (Kontierung)</span><select id="ah_konto" data-ah="konto">${kontoOptions(c.konto,'header')}</select></label>
+      <label class="fld wide"><span>Anlass / Maßnahme</span><input id="ah_anlass" data-ah="anlass" value="${esc(c.anlass)}"></label></div></section>
+    <section class="card stack"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Positionen</h2><button class="btn" data-act="addItem">Position hinzufügen</button></div>
+      <div class="tbl"><table><thead><tr><th>#</th><th>Datum</th><th>Position</th><th>Berechnung</th><th class="num">Betrag</th><th></th></tr></thead><tbody>${rows}</tbody>
+      <tfoot><tr><td colspan="4">Summe</td><td class="num">${eur(c.total)}</td><td></td></tr></tfoot></table></div></section>
+    <section class="card stack"><h2 style="margin:0">Änderungsprotokoll</h2>
+      ${log.length?`<div class="tbl"><table><thead><tr><th>Zeitpunkt</th><th>Änderung</th><th>Grund</th><th class="num">Summe</th></tr></thead><tbody>
+        ${log.map(l=>`<tr><td style="white-space:nowrap">${fmtDT(l.at)}<br><span class="muted" style="font-size:12.5px">${esc(l.by)}</span></td><td>${l.what.map(w=>esc(w)).join('<br>')}</td><td>${esc(l.reason)}</td><td class="num">${eur(l.before)} → ${eur(l.after)}</td></tr>`).join('')}
+      </tbody></table></div>`:'<div class="empty">Noch keine Änderungen.</div>'}</section>
+    ${ui.corrMail?corrMail:''}</div>
+    <aside class="card stack sticky"><div><div class="muted">${c.total<0?'An den HBV zu überweisen':'Auszahlungsbetrag'}</div><div class="total">${eur(Math.abs(c.total))}</div>
+      ${c.originalTotal!==undefined&&c.originalTotal!==c.total?`<div class="muted">eingereicht: ${eur(Math.abs(c.originalTotal))}</div>`:''}</div>
+      <button class="btn" data-act="pdf" data-id="${c.id}">PDF-Vorschau</button>
+      <button class="btn primary" data-act="sendCorr" ${(c.log||[]).length?'':'disabled'}>Korrigierte Abrechnung senden</button>
+      <p class="muted" style="font-size:13px;margin:0">${c.correctionSentAt?`Zuletzt gesendet am ${fmtDT(c.correctionSentAt)}.`:`Geht an ${esc(p.email)} mit Kopie an ${esc(state.settings.recipient)}.`}</p></aside></div>`}
+function aDatev(){const d=dxState(),S=state.settings,rows=datevRows(),n=new Set(rows.map(r=>r.claimId)).size,sum=rows.reduce((a,r)=>a+(r.sh==='H'?-r.umsatz:r.umsatz),0);
+  return`<h1>DATEV-Export</h1><p class="sub">Buchungssätze aus den eingegangenen Abrechnungen für den Import in DATEV.</p>
+  <div class="stack">
+  ${state.claims.filter(c=>c.changedAfterExport).map(c=>`<div class="msg warn"><b>Abrechnung ${esc(c.nr)} wurde nach dem DATEV-Export korrigiert.</b> Differenz ${eur(c.total-(c.totalAtExport??c.originalTotal??c.total))} bitte in DATEV nachbuchen. <button class="btn link" data-act="adminEdit" data-id="${c.id}">Änderungen ansehen</button></div>`).join('')}
+  <section class="card"><h2>Auswahl</h2><div class="grid">
+    <label class="fld"><span>Eingang von</span><input id="dx_von" type="date" data-dx="von" value="${d.von}"></label>
+    <label class="fld"><span>Eingang bis</span><input id="dx_bis" type="date" data-dx="bis" value="${d.bis}"></label>
+    <label class="chk" style="align-self:end;padding-bottom:8px"><input type="checkbox" id="dx_new" data-dx="onlyNew" ${d.onlyNew?'checked':''}><span>Nur noch nicht exportierte Abrechnungen</span></label>
+    <label class="chk" style="align-self:end;padding-bottom:8px"><input type="checkbox" id="dx_agg" data-dx="agg" ${d.agg?'checked':''}><span>Je Abrechnung und Konto zusammenfassen</span></label></div></section>
+  <section class="card"><h2>DATEV-Stammdaten</h2><div class="grid">
+    <label class="fld"><span>Gegenkonto (Haben)</span><input id="dx_gk" data-set="gegenkonto" value="${esc(S.gegenkonto)}" inputmode="numeric"><small class="muted">${esc(kontoName(S.gegenkonto)||'33100 = Verbindl. ggü. Vereinen und Dritten')}</small></label>
+    <label class="fld"><span>Beraternummer</span><input id="dx_ber" data-set="berater" value="${esc(S.berater)}" inputmode="numeric" placeholder="vom Steuerbüro"></label>
+    <label class="fld"><span>Mandantennummer</span><input id="dx_man" data-set="mandant" value="${esc(S.mandant)}" inputmode="numeric" placeholder="vom Steuerbüro"></label>
+    <label class="fld"><span>Sachkontenlänge</span><input id="dx_skl" value="5" disabled></label></div></section>
+  <div class="msg info"><b>Vor dem ersten echten Import mit dem Steuerbüro klären:</b> Sachkontenlänge (hier fünfstellig, „6303 1“ = 63031), Gegenkonto oder eigene Kreditorenkonten je Person, Berater- und Mandantennummer und ob bei Eingang (Verbindlichkeit) oder erst bei Zahlung (Bank) gebucht wird. Die DATEV-CSV ist ein erster Entwurf des Formats und muss einmal probeweise eingelesen werden.</div>
+  <section class="card stack"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Vorschau</h2><span class="muted">${rows.length} Buchungssätze aus ${n} Abrechnung(en) · ${eur(sum)}</span></div>
+  ${rows.length?`<div class="tbl"><table><thead><tr><th class="num">Umsatz</th><th>S/H</th><th>Konto</th><th>Gegenkonto</th><th>Belegdatum</th><th>Belegfeld 1</th><th>Buchungstext</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td class="num">${eur(r.umsatz)}</td><td>${r.sh}</td><td><span class="mono">${fmtKonto(r.konto)}</span><br><span class="muted" style="font-size:12.5px">${esc(kontoName(r.konto))}</span></td><td class="mono">${fmtKonto(r.gegen)}</td><td>${fmtDate(r.datum)}</td><td class="mono">${esc(r.beleg1)}</td><td>${esc(r.text)}</td></tr>`).join('')}
+  </tbody></table></div>
+  <div class="row"><button class="btn primary" data-act="dxXlsx">Excel-Datei herunterladen</button><button class="btn" data-act="dxCsv">DATEV-Format (CSV) herunterladen</button><button class="btn" data-act="dxMark">Als exportiert markieren</button></div>`
+  :`<div class="empty">Keine offenen Buchungssätze im gewählten Zeitraum.</div>`}</section></div>`}
+function detailHTML(c){const p=c.snapshot,m={};c.items.forEach(it=>{m[it.kontoFinal]=(m[it.kontoFinal]||0)+it.amount});
+  return`<header><h2 style="margin:0">Kontierung ${esc(c.nr)}</h2><button class="btn small" data-act="closeLayer">Schließen</button></header>
+  <p class="muted" style="margin:0">${esc(p.nachname)}, ${esc(p.vorname)} · ${esc(c.fuer)} · ${esc(c.anlass)}. Änderungen gelten für den DATEV-Export.</p>
+  <div class="tbl"><table><thead><tr><th>#</th><th>Position</th><th class="num">Betrag</th><th>Aufwandskonto</th></tr></thead><tbody>
+  ${c.items.map((it,i)=>`<tr><td>${i+1}</td><td><b>${esc(TYPES[it.type].label)}</b><br><span class="muted">${esc(descOf(it))}</span></td><td class="num">${eur(it.amount)}</td>
+    <td><select id="ik_${it.id}" data-ikonto="${it.id}" style="min-width:240px">${kontoOptions(it.kontoFinal,'')}</select></td></tr>`).join('')}
+  </tbody></table></div>
+  <div class="tbl"><table><thead><tr><th>Konto</th><th>Bezeichnung</th><th class="num">Summe</th></tr></thead><tbody>
+  ${Object.entries(m).map(([k,v])=>`<tr><td class="mono">${fmtKonto(k)}</td><td>${esc(kontoName(k))}</td><td class="num">${eur(v)}</td></tr>`).join('')}</tbody></table></div>
+  <div class="row" style="justify-content:space-between"><label class="chk"><input type="checkbox" id="d_checked" data-act-change="checked" ${c.checked?'checked':''}><span>Kontierung geprüft</span></label><button class="btn primary" data-act="closeLayer">Fertig</button></div>`}
+function aSettings(){const s=state.settings;
+  return`<h1>Einstellungen</h1><p class="sub">Grundeinstellungen des Abrechnungsportals.</p>
+  <form data-form="settings" class="stack"><section class="card"><div class="grid">
+    <label class="fld"><span>Empfänger der Abrechnungen</span><input id="s_rec" name="recipient" type="email" value="${esc(s.recipient)}"></label>
+    <label class="fld wide"><span>3x3 Tour Stops (einer je Zeile)</span><textarea id="s_tour" name="tourstops" rows="5">${esc((s.tourstops||[]).join('\n'))}</textarea></label>
+    <label class="fld"><span>Bankverbindung des HBV (für Rücküberweisungen)</span><input id="s_bank" name="hbvbank" value="${esc(s.hbvBank||'')}" placeholder="z. B. Sparkasse Wetterau, IBAN …"></label>
+    <label class="fld"><span>Bezirke</span><input id="s_bez" value="${esc(BEZIRKE.join(', '))}" disabled></label>
+    <label class="fld"><span>Frist Maßnahmen</span><input id="s_f1" value="6 Wochen (§ 10 Abs. 3 FO), nur Warnung" disabled></label>
+    <label class="fld"><span>Frist Auslagen</span><input id="s_f2" value="quartalsweise (§ 12 Abs. 2 FO), nur Warnung" disabled></label></div></section>
+  <div class="row"><button class="btn primary">Speichern</button></div></form>`}
+
+/* ----- layers: editor + pdf ----- */
+function renderLayer(){
+  const L=document.getElementById('layer');
+  if(ui.pdf){L.innerHTML=`<div class="scrim" data-act="closeLayer" data-self="1"><div class="papers"><div class="row" style="justify-content:flex-end;width:100%"><button class="btn" data-act="closeLayer">Vorschau schließen</button></div>${pdfHTML(state.claims.find(c=>c.id===ui.pdf))}</div></div>`;return}
+  if(ui.detail){L.innerHTML=`<div class="scrim"><div class="modal" role="dialog" aria-modal="true">${detailHTML(state.claims.find(c=>c.id===ui.detail))}</div></div>`;return}
+  if(ui.editor){L.innerHTML=`<div class="scrim"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="edTitle">${editorHTML()}</div></div>`;return}
+  L.innerHTML='';
+}
+const adminMode=()=>{const u=me();return !!u&&u.role==='admin'&&state.session.route==='a_edit'};
+const edClaim=()=>adminMode()?state.claims.find(c=>c.id===state.session.editId):getDraft(true);
+const ownerOf=c=>state.users.find(u=>u.id===c.userId)||me();
+const edOwner=()=>ownerOf(edClaim());
+function editorCtx(){const c=edClaim();return ctxFor(c,ownerOf(c),ui.editor.item.id)}
+/* Korrekturen der Geschäftsstelle: Neuberechnung ohne die Stammdaten-Kopie zu ändern, Änderungen protokollieren */
+function recalc(c){const u=ownerOf(c);let t=0;for(const it of c.items){const ev=evalItem(it,ctxFor(c,u,it.id));it.kontoFinal=itemKonto(it,c,u);it.amount=ev.amount;it.detail=ev.detail;t+=ev.amount}c.total=r2(t)}
+function fmtVal(f,v,ctx){if(v===undefined||v===null||v==='')return '–';if(f&&f.t==='checkbox')return v?'ja':'nein';
+  if(f&&f.t==='select'){const o=typeof f.o==='function'?f.o(ctx):f.o;const hit=o.find(x=>String(x[0])===String(v));return hit?hit[1].replace(/\s*\(.*\)$/,''):String(v)}
+  if(f&&f.t==='date')return fmtDate(v);if(f&&f.t==='datetime-local')return fmtDT(v);return String(v)}
+function itemDiff(a,b,ctx){const out=[];
+  if(!a)return[`neue Position: ${TYPES[b.type].label}`];
+  if(!b)return[`Position gelöscht: ${TYPES[a.type].label}`];
+  if(a.type!==b.type)out.push(`Art: ${TYPES[a.type].label} → ${TYPES[b.type].label}`);
+  const T=TYPES[b.type],keys=new Set([...Object.keys(a.data||{}),...Object.keys(b.data||{})]);
+  for(const k of keys){const x=a.data[k]??'',y=b.data[k]??'';if(String(x)!==String(y)){const f=T.fields.find(f=>f.k===k)||TYPES[a.type].fields.find(f=>f.k===k);out.push(`${f?f.l:k}: ${fmtVal(f,x,ctx)} → ${fmtVal(f,y,ctx)}`)}}
+  if((a.konto||'')!==(b.konto||''))out.push(`Konto: ${fmtKonto(a.kontoFinal||a.konto)} → ${fmtKonto(b.konto||'auto')}`);
+  const ra=(a.receipts||[]).length,rb=(b.receipts||[]).length;if(ra!==rb)out.push(`Belege: ${ra} → ${rb}`);
+  return out}
+function logChange(c,what,before){const a=me();c.log=c.log||[];if(c.originalTotal===undefined)c.originalTotal=before;
+  c.log.push({at:new Date().toISOString(),by:`${a.profile.vorname} ${a.profile.nachname}`,reason:ui.adminReason.trim(),what,before,after:c.total});
+  if(c.exportedAt)c.changedAfterExport=true;c.correctionSentAt=null}
+function needReason(){if(String(ui.adminReason||'').trim())return true;toast('Bitte zuerst oben den Grund der Korrektur eintragen.');document.getElementById('a_reason')?.focus();return false}
+function editorHTML(){
+  const u=edOwner(),it=ui.editor.item,T=TYPES[it.type],ctx=editorCtx();
+  const allowed=Object.entries(TYPES).filter(([k,t])=>(!t.needs||t.needs.some(f=>(u.profile.funktionen||[]).includes(f)))&&(!t.avail||t.avail(u)||t===T));
+  const groups=Object.keys(GROUPS).map(g=>{const o=allowed.filter(([k,t])=>t.group===g);return o.length?`<optgroup label="${GROUPS[g]}">${o.map(([k,t])=>`<option value="${k}" ${k===it.type?'selected':''}>${t.label}</option>`).join('')}</optgroup>`:''}).join('');
+  const fields=visibleFields(T,it.data).map(f=>fieldHTML(f,it.data,ctx)).join('');
+  return`<header><h2 id="edTitle" style="margin:0">${ui.editor.isNew?'Position hinzufügen':'Position bearbeiten'}${adminMode()?' (Korrektur)':''}</h2><button class="btn small" data-act="closeLayer">Schließen</button></header>
+  <label class="fld"><span>Art der Position</span><select id="ed_type" data-act-change="edType">${groups}</select></label>
+  <div class="grid">${fields}</div>
+  <label class="fld"><span>Aufwandskonto für diese Position</span><select id="ed_konto" data-konto="1">${kontoOptions(it.konto||'','auto',autoKonto(it,ctx.claim,u))}</select></label>
+  ${T.beleg!=='none'?`<div class="stack" style="gap:8px"><h3 style="margin:0">Belege ${T.beleg==='pflicht'?'<span class="pill err">Pflicht</span>':'<span class="pill draft">optional</span>'}</h3>
+    <div class="rcpts">${it.receipts.map(r=>`<div class="rcpt">${r.thumb||(r.pages&&r.pages[0])?`<img src="${r.thumb||r.pages[0]}" alt="">`:`<span class="ic">PDF</span>`}<span title="${esc(r.name)}">${esc(r.name)}</span><span class="muted">${Math.max(1,Math.round(r.size/1024))} KB</span><button class="btn small danger" data-act="rmRcpt" data-id="${r.id}" aria-label="Beleg entfernen">×</button></div>`).join('')}</div>
+    <label class="fld"><span>Foto oder PDF hochladen (je Datei höchstens 10 MB). Fotos und PDF-Seiten werden als Bild in die Abrechnung eingefügt, die Originale gehen als Anhang mit.</span><input id="ed_file" type="file" accept="image/*,application/pdf" multiple data-act-change="upload"></label></div>`:''}
+  <div class="calc" id="calcbox">${calcHTML()}</div>
+  <div class="row" style="justify-content:flex-end"><button class="btn" data-act="closeLayer">Abbrechen</button><button class="btn primary" id="edSave" data-act="saveItem">Position speichern</button></div>`;
+}
+function calcHTML(){const ev=evalItem(ui.editor.item,editorCtx());
+  setTimeout(()=>{const b=document.getElementById('edSave');if(b)b.disabled=ev.errors.length>0&&!adminMode()},0);
+  return`<div class="row" style="justify-content:space-between"><span class="muted">Berechneter Betrag</span><span class="amt">${eur(ev.amount)}</span></div>
+  ${ev.detail?`<div class="muted" style="font-size:14px">${esc(ev.detail)}</div>`:''}
+  ${ev.errors.length?`<div class="msg err">${adminMode()?'<b>Hinweise der Prüfung (die Geschäftsstelle kann trotzdem speichern)</b>':''}<ul>${ev.errors.map(e=>`<li>${esc(e)}</li>`).join('')}</ul></div>`:''}
+  ${ev.warnings.length?`<div class="msg warn"><ul>${ev.warnings.map(e=>`<li>${esc(e)}</li>`).join('')}</ul></div>`:''}`}
+function fieldHTML(f,d,ctx){
+  const id='ed_'+f.k,v=d[f.k]??'',w=f.wide?' wide':'';
+  if(f.t==='select'){const o=typeof f.o==='function'?f.o(ctx):f.o;return`<label class="fld${w}"><span>${f.l}</span><select id="${id}" data-f="${f.k}" data-rerender="1">${o.map(([k,l])=>`<option value="${esc(k)}" ${String(v)===String(k)?'selected':''}>${esc(l)}</option>`).join('')}</select></label>`}
+  if(f.t==='checkbox')return`<label class="chk${w}" style="align-self:end;padding-bottom:8px"><input type="checkbox" id="${id}" data-f="${f.k}" ${v?'checked':''}><span>${f.l}</span></label>`;
+  const extra=f.t==='number'?` step="${f.step||'any'}" min="0" inputmode="decimal"`:'';
+  return`<label class="fld${w}"><span>${f.l}${f.opt?' <span style="font-weight:400">(optional)</span>':''}</span><input id="${id}" type="${f.t}" data-f="${f.k}" value="${esc(v)}"${extra}${f.ph?` placeholder="${esc(f.ph)}"`:''}></label>`;
+}
+function defaultsFor(type,keepDate){const T=TYPES[type],d={};
+  for(const f of T.fields){if(f.t==='select'){const o=typeof f.o==='function'?f.o({user:edOwner()}):f.o;d[f.k]=o[0]?o[0][0]:''}}
+  if(T.fields.some(f=>f.k==='date'))d.date=keepDate||todayKey();return d}
+
+/* ----- PDF preview ----- */
+function pdfHTML(c){
+  const draft=c.status==='entwurf',u=state.users.find(x=>x.id===c.userId);
+  const p=draft?{...u.profile,email:u.email}:c.snapshot;
+  const items=c.items.map((it,i)=>{const k=it.kontoFinal||itemKonto(it,c,u);if(draft){const ev=evalItem(it,ctxFor(c,u,it.id));return{...it,amount:ev.amount,detail:ev.detail,n:i+1,kontoR:k}}return{...it,n:i+1,kontoR:k}});
+  const total=items.reduce((a,i)=>a+i.amount,0);
+  const body=Object.keys(GROUPS).map(g=>{const gi=items.filter(i=>TYPES[i.type].group===g);if(!gi.length)return'';
+    return`<tr class="grp"><td colspan="5">${GROUPS[g]}</td><td class="num">${eur(gi.reduce((a,i)=>a+i.amount,0))}</td></tr>`+gi.map(i=>`<tr><td>${i.n}</td><td>${fmtDate(itemDate(i))}</td><td><b>${esc(TYPES[i.type].label)}</b><br>${esc(descOf(i))}${i.receipts.length?`<br><i>Beleg: ${i.receipts.map(r=>esc(r.name)).join(', ')}</i>`:''}</td><td>${esc(i.detail)}</td><td style="white-space:nowrap">${fmtKonto(i.kontoR)}</td><td class="num">${eur(i.amount)}</td></tr>`).join('')}).join('');
+  const imgs=items.flatMap(i=>i.receipts.flatMap(r=>r.thumb?[{r,n:i.n,src:r.thumb,pg:''}]:(r.pages||[]).map((src,k)=>({r,n:i.n,src,pg:` · Seite ${k+1} von ${r.pageCount||r.pages.length}`}))));
+  const pdfR=items.flatMap(i=>i.receipts);const ks=kontoSums(items);
+  const nr=draft?'Entwurf':c.nr,pages=1+imgs.length;
+  return`<div class="paper">${draft?'<div class="wm">ENTWURF</div>':''}
+   <div class="ph"><div><div class="lbl">Hessischer Basketball Verband e. V.</div><h4>Abrechnung ${esc(nr)}${c.log&&c.log.length?' (korrigiert)':''}</h4><div>${draft?'noch nicht eingereicht':'eingereicht am '+fmtDT(c.sentAt)}</div>${c.log&&c.log.length?`<div>korrigiert durch die Geschäftsstelle am ${fmtDT(c.log[c.log.length-1].at)}</div>`:''}</div><img src="${LOGO}" alt="HBV"></div>
+   <div class="cols"><div><div class="lbl">Absender/in</div>${esc(p.vorname)} ${esc(p.nachname)}<br>${esc(p.strasse)} ${esc(p.hausnr)}<br>${esc(p.plz)} ${esc(p.ort)}<br>Tel. ${esc(p.telefon)}<br>${esc(p.email)}${funktionenText(p.funktionen)?`<br>Funktion: ${esc(funktionenText(p.funktionen))}`:''}${p.lizenz?`<br>Trainerlizenz: ${LIZENZEN[p.lizenz]}`:''}${p.srlizenz?`<br>SR-Lizenz: ${SR_LIZENZEN[p.srlizenz]}`:''}</div>
+     <div><div class="lbl">Abrechnung für</div>${esc(c.fuer)}<br><br><div class="lbl">Anlass / Maßnahme</div>${esc(c.anlass)||'–'}<br>Zeitraum: ${fmtDate(c.von)}${c.bis&&c.bis!==c.von?' bis '+fmtDate(c.bis):''}${c.konto?`<br>Aufwandskonto: ${esc(kontoLabel(c.konto))}`:''}</div></div>
+   <table><thead><tr><th>#</th><th>Datum</th><th>Position</th><th>Berechnung</th><th>Konto</th><th class="num">Betrag</th></tr></thead><tbody>${body||'<tr><td colspan="6">Keine Positionen</td></tr>'}
+     <tr class="sum"><td colspan="5">${total<0?'Saldo: an den HBV zu überweisen':'Saldo: Auszahlungsbetrag'}</td><td class="num">${eur(Math.abs(total))}</td></tr></tbody></table>
+   <div class="cols" style="margin-top:18px">${total<0?`<div><div class="lbl">Überweisung an den HBV</div>${eur(Math.abs(total))}<br>${state.settings.hbvBank?esc(state.settings.hbvBank):'Bankverbindung des HBV'}<br>Verwendungszweck: Abrechnung ${esc(nr)}</div>`
+     :`<div><div class="lbl">Bankverbindung für die Auszahlung</div>${esc(p.kontoinhaber)}<br><span style="font-family:var(--mono)">${esc(ibanFmt(p.iban))}</span>${p.bic?`<br>BIC ${esc(p.bic)}`:''}</div>`}
+     <div><div class="lbl">Erklärung</div>${draft&&!c.confirm?'☐':'☑'} Ich versichere die Richtigkeit und Vollständigkeit meiner Angaben.<br>${draft?(c.confirm?'bestätigt (Entwurf)':'noch nicht bestätigt'):'bestätigt am '+fmtDT(c.confirmedAt)}</div></div>
+   <div style="margin-top:16px"><div class="lbl">Kontierung</div><table><tbody>${Object.entries(ks).map(([k,v])=>`<tr><td style="width:90px">${fmtKonto(k)}</td><td>${esc(kontoName(k))}</td><td class="num">${eur(v)}</td></tr>`).join('')}</tbody></table></div>
+   ${c.log&&c.log.length?`<div style="margin-top:16px"><div class="lbl">Korrekturen der Geschäftsstelle · eingereicht ${eur(Math.abs(c.originalTotal??total))}, korrigiert ${eur(Math.abs(total))}</div><table><tbody>${c.log.map(l=>`<tr><td style="width:120px;white-space:nowrap">${fmtDT(l.at)}</td><td>${l.what.map(w=>esc(w)).join('<br>')}${l.reason?`<br><i>Grund: ${esc(l.reason)}</i>`:''}</td></tr>`).join('')}</tbody></table></div>`:''}
+   ${pdfR.length?`<p style="margin-top:14px;font-size:11.5px">Originalbelege als Anhang der E-Mail: ${pdfR.map(r=>esc(r.name)).join(', ')}</p>`:''}
+   <div class="foot"><span>Erstellt mit dem HBV-Abrechnungsportal · Grundlage: HBV-Finanzordnung und HBV-Honorarrichtlinien</span><span>Seite 1 von ${pages}</span></div></div>
+  ${imgs.map((x,i)=>`<div class="paper beleg"><div class="lbl">Abrechnung ${esc(nr)} · Beleg zu Position ${x.n}</div><b>${esc(x.r.name)}${x.pg}</b><img src="${x.src}" alt="Beleg ${esc(x.r.name)}"><div class="foot"><span></span><span>Seite ${i+2} von ${pages}</span></div></div>`).join('')}`;
+}
+
+/* ---------- receipts ---------- */
+function toThumb(file){return new Promise(res=>{const fr=new FileReader();fr.onload=()=>{const img=new Image();img.onload=()=>{const s=Math.min(1,1000/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.7))};img.onerror=()=>res(null);img.src=fr.result};fr.onerror=()=>res(null);fr.readAsDataURL(file)})}
+
+async function pdfPages(file){
+  if(!window.pdfjsLib)return{pages:[],count:0};
+  try{const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise;const pages=[];
+    for(let i=1;i<=Math.min(doc.numPages,5);i++){const pg=await doc.getPage(i);const v0=pg.getViewport({scale:1});const v=pg.getViewport({scale:Math.min(2,900/v0.width)});
+      const c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+      await pg.render({canvasContext:x,viewport:v}).promise;pages.push(c.toDataURL('image/jpeg',.62))}
+    return{pages,count:doc.numPages}}catch(e){return{pages:[],count:0}}}
+
+/* ---------- actions ---------- */
+const A={
+  nav:el=>{ui.regMsg=null;go(el.dataset.r)},
+  demo:el=>{state.session.userId=el.dataset.u;ui.regMsg=null;const u=me();go(u.role==='admin'?'a_claims':'list')},
+  logout:()=>{state.session.userId=null;ui.editor=null;ui.pdf=null;go('login')},
+  reset:()=>{if(!ui.confirmReset){ui.confirmReset=true;render();setTimeout(()=>{ui.confirmReset=false;render()},4000);return}
+    ui.confirmReset=false;ui.editor=null;ui.pdf=null;try{localStorage.removeItem(KEY)}catch(e){}seed();save();render();toast('Testdaten wurden zurückgesetzt.')},
+  verify:()=>{const u=state.users.find(x=>x.email===state.session.verifyEmail);if(u){u.verified=true;state.session.userId=u.id;go('profile');toast('E-Mail bestätigt. Bitte vervollständige jetzt dein Profil.')}},
+  pdf:el=>{ui.pdf=el.dataset.id;renderLayer()},
+  closeLayer:(el,e)=>{if(el.dataset.self&&e.target!==el)return;ui.pdf=null;ui.editor=null;ui.detail=null;renderLayer()},
+  copy:el=>{const src=state.claims.find(c=>c.id===el.dataset.id);const d=getDraft(false);
+    if(d&&d.items.length){toast('Es gibt schon einen Entwurf. Bitte ihn zuerst absenden oder verwerfen.');return}
+    if(d)state.claims=state.claims.filter(c=>c!==d);
+    const n=getDraft(true);n.fuer=src.fuer;n.anlass=src.anlass;n.items=src.items.map(it=>({id:uid(),type:it.type,data:{...it.data},receipts:[]}));
+    save();go('new');toast('Kopie angelegt. Bitte Daten anpassen und Belege neu hochladen.')},
+  discard:()=>{if(!ui.confirmDiscard){ui.confirmDiscard=true;render();return}const d=getDraft(false);state.claims=state.claims.filter(c=>c!==d);ui.confirmDiscard=false;save();go('list');toast('Entwurf verworfen.')},
+  addItem:()=>{if(adminMode()&&!needReason())return;const type='pkw';ui.editor={isNew:true,item:{id:uid(),type,data:defaultsFor(type),receipts:[]}};renderLayer();setTimeout(()=>document.getElementById('ed_type')?.focus(),0)},
+  editItem:el=>{if(adminMode()&&!needReason())return;const it=edClaim().items.find(i=>i.id===el.dataset.id);ui.editor={isNew:false,item:JSON.parse(JSON.stringify(it))};renderLayer()},
+  delItem:el=>{if(adminMode()){if(!needReason())return;const c=edClaim(),old=c.items.find(i=>i.id===el.dataset.id),n=c.items.indexOf(old)+1,before=c.total;
+      c.items=c.items.filter(i=>i!==old);recalc(c);logChange(c,[`Position ${n}: ${TYPES[old.type].label} gelöscht (${eur(old.amount)})`],before);save();render();toast('Position gelöscht und protokolliert.');return}
+    const d=getDraft(true);d.items=d.items.filter(i=>i.id!==el.dataset.id);save();render()},
+  adminEdit:el=>{ui.adminReason='';ui.corrMail=false;go('a_edit',{editId:el.dataset.id})},
+  sendCorr:()=>{const c=edClaim();c.correctionSentAt=new Date().toISOString();ui.corrMail=true;save();render();toast('Korrigierte Abrechnung versendet (Simulation).')},
+  saveItem:()=>{if(adminMode()){if(!needReason())return;const c=edClaim(),it=ui.editor.item,ctx=editorCtx(),before=c.total;
+      const i=c.items.findIndex(x=>x.id===it.id),old=i>=0?c.items[i]:null,n=i>=0?i+1:c.items.length+1,oldAmt=old?old.amount:0;
+      const diff=itemDiff(old,it,ctx);if(!diff.length){ui.editor=null;renderLayer();toast('Keine Änderung.');return}
+      if(i>=0)c.items[i]=it;else c.items.push(it);recalc(c);
+      logChange(c,diff.map(x=>`Position ${n}: ${x}`).concat([`Position ${n}: Betrag ${eur(oldAmt)} → ${eur(it.amount)}`]),before);
+      ui.editor=null;save();render();toast('Korrektur gespeichert und protokolliert.');return}
+    const d=getDraft(true),it=ui.editor.item;const ev=evalItem(it,editorCtx());if(ev.errors.length)return;
+    const i=d.items.findIndex(x=>x.id===it.id);if(i>=0)d.items[i]=it;else d.items.push(it);
+    d.items.sort((a,b)=>itemDate(a).localeCompare(itemDate(b)));
+    if(!d.von||itemDate(it)<d.von)d.von=itemDate(it);if(!d.bis||itemDate(it)>d.bis)d.bis=itemDate(it);
+    ui.editor=null;save();render();toast('Position gespeichert.')},
+  rmRcpt:el=>{const it=ui.editor.item;it.receipts=it.receipts.filter(r=>r.id!==el.dataset.id);renderLayer()},
+  submit:()=>{const u=me(),c=getDraft(false);if(!c)return;const iss=claimIssues(c,u);if(iss.errors.length||!c.confirm)return;
+    const y=new Date().getFullYear();state.seq[y]=(state.seq[y]||0)+1;c.nr=`${y}-${String(state.seq[y]).padStart(4,'0')}`;
+    c.sentAt=new Date().toISOString();c.confirmedAt=c.sentAt;c.status='versendet';finalize(c,u);save();go('sent',{sentId:c.id})},
+  paid:el=>{const c=state.claims.find(x=>x.id===el.dataset.id);c.status='ausgezahlt';c.paidAt=new Date().toISOString();save();render();toast(`Abrechnung ${c.nr} als ausgezahlt markiert.`)},
+  unpaid:el=>{const c=state.claims.find(x=>x.id===el.dataset.id);c.status='versendet';delete c.paidAt;save();render()},
+  rateEdit:el=>{ui.rateEdit=el.dataset.code;render()},
+  rateCancel:()=>{ui.rateEdit=null;render()},
+  sNew:()=>{ui.sEdit='new';render()},
+  sEdit:el=>{ui.sEdit=el.dataset.id;render();window.scrollTo(0,0)},
+  sCancel:()=>{ui.sEdit=null;render()},
+  detail:el=>{ui.detail=el.dataset.id;renderLayer()},
+  dxXlsx:()=>{const rows=datevRows();if(!rows.length)return;if(!window.XLSX){toast('Die Excel-Bibliothek konnte nicht geladen werden.');return}
+    const d=dxState();saveFile(`DATEV_Buchungsliste_${d.von}_bis_${d.bis}.xlsx`,buildXlsx(rows))},
+  dxCsv:()=>{const rows=datevRows();if(!rows.length)return;const d=dxState();
+    if(!state.settings.berater||!state.settings.mandant)toast('Hinweis: Berater- und Mandantennummer fehlen noch im Dateikopf.');
+    saveFile(`EXTF_Buchungsstapel_HBV_${d.von}_bis_${d.bis}.csv`,new Blob([encode1252(buildExtf(rows))]))},
+  dxMark:()=>{const ids=new Set(datevRows().map(r=>r.claimId)),now=new Date().toISOString();state.claims.forEach(c=>{if(ids.has(c.id)){c.exportedAt=now;c.totalAtExport=c.total;c.changedAfterExport=false}});save();render();toast(`${ids.size} Abrechnung(en) als exportiert markiert.`)},
+};
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const f=A[el.dataset.act];if(f){if(el.tagName==='A')e.preventDefault();f(el,e)}});
+
+const CH={
+  confirm:el=>{getDraft(true).confirm=el.checked;save();render()},
+  checked:el=>{const c=state.claims.find(x=>x.id===ui.detail);c.checked=el.checked;save();render()},
+  edType:el=>{const old=ui.editor.item;ui.editor.item={id:old.id,type:el.value,data:defaultsFor(el.value,old.data.date),receipts:[]};renderLayer();document.getElementById('ed_type')?.focus()},
+  upload:async el=>{const files=[...el.files];for(const f of files){if(f.size>10*1024*1024){toast(`${f.name} ist größer als 10 MB.`);continue}
+    if(!(f.type.startsWith('image/')||f.type==='application/pdf')){toast(`${f.name}: nur Fotos oder PDF.`);continue}
+    const r={id:uid(),name:f.name,size:f.size,type:f.type};if(f.type.startsWith('image/'))r.thumb=await toThumb(f);else{toast(`${f.name} wird für die Abrechnung aufbereitet …`);const pp=await pdfPages(f);r.pages=pp.pages;r.pageCount=pp.count;if(!pp.pages.length)toast(`${f.name} konnte nicht als Bild eingebettet werden und geht nur als Anhang mit.`)}ui.editor.item.receipts.push(r)}
+    renderLayer()},
+};
+document.addEventListener('change',e=>{const el=e.target;
+  if(el.dataset.saktiv){const x=sonderOf(el.dataset.saktiv);x.aktiv=el.checked;save();toast(el.checked?'Sondersatz aktiviert.':'Sondersatz deaktiviert.');return}
+  if(el.dataset.ah){const c=edClaim(),k=el.dataset.ah,old=c[k]||'';if(String(old)===el.value)return;
+    if(!needReason()){el.value=old;return}
+    const before=c.total;c[k]=el.value;recalc(c);
+    const lbl={fuer:'Abrechnung für',anlass:'Anlass',von:'Zeitraum von',bis:'Zeitraum bis',konto:'Aufwandskonto'}[k];
+    const fv=v=>k==='konto'?kontoLabel(v)||'–':(k==='von'||k==='bis')?fmtDate(v)||'–':(v||'–');
+    logChange(c,[`Kopfdaten: ${lbl}: ${fv(old)} → ${fv(el.value)}`],before);save();setTimeout(render,0);return}
+  if(el.dataset.konto&&ui.editor){ui.editor.item.konto=el.value;return}
+  if(el.dataset.ukonto){const u=state.users.find(x=>x.id===el.dataset.ukonto);u.stdKonto=el.value;save();toast(`Standardkonto für ${u.profile.vorname} ${u.profile.nachname} gespeichert.`);return}
+  if(el.dataset.ikonto){const c=state.claims.find(x=>x.id===ui.detail);const it=c.items.find(i=>i.id===el.dataset.ikonto);it.konto=el.value;it.kontoFinal=el.value;save();renderLayer();render();document.getElementById(el.id)?.focus();return}
+  if(el.dataset.kaktiv){const a=state.accounts.find(x=>x.nr===el.dataset.kaktiv);a.aktiv=el.checked;save();return}
+  if(el.dataset.dx){dxState()[el.dataset.dx]=el.type==='checkbox'?el.checked:el.value;render();return}
+  if(el.dataset.set){state.settings[el.dataset.set]=el.value.trim();save();setTimeout(render,0);return}
+  if(el.dataset.actChange&&CH[el.dataset.actChange])return CH[el.dataset.actChange](el);
+  if(el.dataset.f&&ui.editor){ui.editor.item.data[el.dataset.f]=el.type==='checkbox'?el.checked:el.value;
+    if(el.dataset.rerender){renderLayer();document.getElementById(el.id)?.focus()}else document.getElementById('calcbox').innerHTML=calcHTML();return}
+  if(el.dataset.h){const d=getDraft(true);d[el.dataset.h]=el.value;save();setTimeout(render,0);return}
+  if(el.dataset.filter){ui.filter[el.dataset.filter]=el.value;render();return}
+  if(el.dataset.ustatus){const u=state.users.find(x=>x.id===el.dataset.ustatus);u.status=el.value;save();render();toast(`${u.profile.vorname} ${u.profile.nachname} ist jetzt ${el.value}.`);return}
+  if(el.dataset.ublock){const u=state.users.find(x=>x.id===el.dataset.ublock);u.blocked=el.checked;save();toast(el.checked?'Konto gesperrt.':'Konto entsperrt.')}
+});
+document.addEventListener('input',e=>{const el=e.target;
+  if(el.id==='a_reason'){ui.adminReason=el.value;return}
+  if(el.dataset.f&&ui.editor&&el.type!=='checkbox'&&el.tagName!=='SELECT'){ui.editor.item.data[el.dataset.f]=el.value;document.getElementById('calcbox').innerHTML=calcHTML()}
+  if(el.dataset.h&&el.dataset.h==='anlass'){getDraft(true).anlass=el.value;save()}
+  if(el.dataset.filter==='q'){ui.filter.q=el.value;clearTimeout(window._qt);window._qt=setTimeout(()=>{render();const q=document.getElementById('f_q');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}},350)}
+  if(el.id==='p_iban'){const h=document.getElementById('ibanHint');const ok=ibanOk(el.value);h.textContent=el.value.trim()?(ok?'IBAN gültig':'IBAN ungültig, bitte prüfen'):'';h.style.color=el.value.trim()&&!ok?'var(--err)':'var(--ok)'}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(ui.editor||ui.pdf||ui.detail)){ui.editor=null;ui.pdf=null;ui.detail=null;renderLayer()}});
+
+const FORMS={
+  sonder:f=>{const E=f.elements,e=ui.sEdit,x=e!=='new'?sonderOf(e):null,used=x?sonderUsed(x.id):false;
+    const name=E['name'].value.trim(),betrag=used?x.betrag:num(E['betrag'].value),von=E['von'].value,bis=E['bis'].value;
+    if(!name){toast('Bitte eine Bezeichnung angeben.');return}if(!(betrag>0)){toast('Bitte einen Betrag angeben.');return}if(!von){toast('Bitte das Startdatum angeben.');return}
+    if(bis&&bis<von){toast('Das Enddatum liegt vor dem Startdatum.');return}
+    const rec={name,bereich:E['bereich'].value,betrag,einheit:used?x.einheit:E['einheit'].value,von,bis,konto:E['konto'].value,fahrt:E['fahrt'].checked,notiz:E['notiz'].value.trim(),
+      personen:state.users.filter(u=>u.role!=='admin'&&E['p_'+u.id]&&E['p_'+u.id].checked).map(u=>u.id)};
+    state.specials=state.specials||[];if(x)Object.assign(x,rec);else state.specials.push({id:uid(),aktiv:true,...rec});
+    ui.sEdit=null;save();render();toast(x?'Sondersatz gespeichert.':'Sondersatz angelegt.')},
+  login:f=>{const em=f.l_email.value.trim().toLowerCase(),pw=f.l_pw.value;const u=state.users.find(x=>x.email.toLowerCase()===em);
+    if(!u||u.pw!==pw){ui.regMsg='E-Mail-Adresse oder Passwort stimmen nicht.';render();return}
+    if(!u.verified){state.session.verifyEmail=u.email;go('verify');return}
+    if(u.blocked){ui.regMsg='Dieses Konto ist gesperrt. Bitte wende dich an die Geschäftsstelle.';render();return}
+    ui.regMsg=null;state.session.userId=u.id;go(u.role==='admin'?'a_claims':'list')},
+  register:f=>{const em=f.r_email.value.trim(),pw=f.r_pw.value,pw2=f.r_pw2.value;let m=null;
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))m='Bitte eine gültige E-Mail-Adresse angeben.';
+    else if(state.users.some(u=>u.email.toLowerCase()===em.toLowerCase()))m='Für diese E-Mail-Adresse gibt es schon ein Konto.';
+    else if(pw.length<8)m='Das Passwort muss mindestens 8 Zeichen haben.';else if(pw!==pw2)m='Die Passwörter stimmen nicht überein.';
+    else if(!f.r_ds.checked)m='Bitte der Datenschutzinformation zustimmen.';
+    if(m){ui.regMsg=m;render();return}
+    ui.regMsg=null;state.users.push({id:uid(),email:em,pw,role:'user',stdKonto:'',verified:false,blocked:false,createdAt:todayKey(),profile:{vorname:'',nachname:'',funktionen:[],lizenz:'',srlizenz:''}});
+    state.session.verifyEmail=em;go('verify')},
+  forgot:()=>{toast('Falls ein Konto existiert, wurde ein Link zum Zurücksetzen verschickt (Simulation).');go('login')},
+  profile:f=>{const u=me(),p=u.profile;for(const k of['vorname','nachname','strasse','hausnr','plz','ort','telefon','kontoinhaber','bic'])p[k]=f[k].value.trim();
+    p.iban=ibanClean(f.iban.value);p.bezirk=f.bezirk.value;p.lizenz=f.lizenz.value;p.srlizenz=f.elements['srlizenz'].value;
+    p.funktionen=Object.keys(FUNKTIONEN).filter(k=>f['fn_'+k]?.checked);
+    save();render();const m=profileMissing(u);toast(m.length?'Gespeichert. Noch offen: '+m.join(', '):'Profil gespeichert.')},
+  rate:f=>{const c=f.dataset.code,v=num(f.elements['value'].value),from=f.elements['from'].value;if(!from)return;const base=rateRow(c);
+    state.rates=state.rates.filter(r=>!(r.code===c&&r.validFrom===from));state.rates.push({...base,id:uid(),value:v,validFrom:from});ui.rateEdit=null;save();render();toast(`Neuer Satz für „${base.label}“ ab ${fmtDate(from)}.`)},
+  konto:f=>{const nr=f.elements['nr'].value.trim(),name=f.elements['kname'].value.trim(),gruppe=f.elements['gruppe'].value;
+    if(!/^\d{5}$/.test(nr)){toast('Die Kontonummer muss fünfstellig sein, z. B. 63036.');return}
+    if(state.accounts.some(a=>a.nr===nr)){toast('Dieses Konto gibt es schon.');return}
+    if(!name){toast('Bitte eine Bezeichnung angeben.');return}
+    state.accounts.push({nr,name,gruppe,aktiv:true});save();render();toast(`Konto ${fmtKonto(nr)} hinzugefügt.`)},
+  settings:f=>{state.settings.recipient=f.recipient.value.trim();state.settings.hbvBank=f.elements['hbvbank'].value.trim();state.settings.tourstops=f.elements['tourstops'].value.split('\n').map(x=>x.trim()).filter(Boolean);save();render();toast('Einstellungen gespeichert.')},
+};
+document.addEventListener('submit',e=>{const f=e.target;if(!f.dataset.form)return;e.preventDefault();FORMS[f.dataset.form]?.(f)});
+
+load();
+const cu=me();if(cu&&cu.blocked){state.session.userId=null;state.session.route='login'}
+render();
+</script>
