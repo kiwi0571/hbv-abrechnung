@@ -640,7 +640,7 @@ function render(){
   <div class="top gut"><div class="in"><div class="brand"><img src="${LOGO}" alt=""><div><b>HBV Abrechnung</b><small>Abrechnungsportal des Hessischen Basketball Verbands</small></div></div>
     ${u?`<div class="who"><span>${esc(u.profile.vorname)} ${esc(u.profile.nachname)} · <span class="muted">${u.role==='admin'?'Geschäftsstelle':esc(u.profile.bezirk?'Bezirk '+u.profile.bezirk:'HBV')}</span></span><button class="btn small" data-act="logout">Abmelden</button></div>`:''}</div></div>
   ${body}
-  <div class="foot-note gut">Hessischer Basketball Verband e. V. · Abrechnungen nach HBV-Finanzordnung und HBV-Honorarrichtlinien · Fragen: ${esc(state.settings.recipient||'rechnungen@hbv-basketball.de')}</div>`;
+  <div class="foot-note gut">Hessischer Basketball Verband e. V. · Abrechnungen nach HBV-Finanzordnung und HBV-Honorarrichtlinien · <a href="anleitung.html" target="_blank" rel="noopener">Anleitung</a> · Fragen: ${esc(state.settings.recipient||'rechnungen@hbv-basketball.de')}</div>`;
   renderLayer();
   if(aid&&!ui.editor&&!ui.pdf&&!ui.detail){const el=document.getElementById(aid);if(el)el.focus({preventScroll:true})}
 }
@@ -674,7 +674,8 @@ function authView(r){
       <label class="fld"><span>E-Mail-Adresse</span><input id="l_email" type="email" autocomplete="username"></label>
       <label class="fld"><span>Passwort</span><input id="l_pw" type="password" autocomplete="current-password"></label>
       <button class="btn primary" type="submit">Anmelden</button></form>
-    <div class="row"><button class="btn link" data-act="nav" data-r="forgot">Passwort vergessen</button><button class="btn link" data-act="nav" data-r="register">Neu registrieren</button></div></div></div>`;
+    <div class="row"><button class="btn link" data-act="nav" data-r="forgot">Passwort vergessen</button><button class="btn link" data-act="nav" data-r="register">Neu registrieren</button></div>
+    <div class="msg info">Zum ersten Mal hier? Die <a href="anleitung.html" target="_blank" rel="noopener">Anleitung mit Beispielen</a> erklärt Schritt für Schritt, wie du dich registrierst und abrechnest.</div></div></div>`;
 }
 
 /* ----- user: list ----- */

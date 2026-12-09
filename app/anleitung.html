@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Anleitung HBV-Abrechnungsportal</title>
+<meta name="description" content="Schritt für Schritt: Konto anlegen, Profil ausfüllen und Abrechnungen im HBV-Abrechnungsportal einreichen.">
+<link rel="icon" href="hbv-logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* Layout: eine Lesespalte mit Inhaltsverzeichnis links auf breiten Bildschirmen; Schritte als nummerierte Abschnitte mit Bildschirmfoto */
+:root{
+  --bg:#f6f4f1; --surface:#ffffff; --fg:#1f1d1a; --muted:#6b645b; --line:#e3ddd4;
+  --accent:#d9660a; --accent-fg:#ffffff; --accent-soft:#fdeedd;
+  --ok:#2f7d4f; --ok-soft:#e3f3e8; --warn:#9a5800; --warn-soft:#fff2d6;
+  --display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#161412; --surface:#211e1b; --fg:#efe9e2; --muted:#a69d92; --line:#36312b;
+  --accent:#f08a32; --accent-fg:#1b1108; --accent-soft:#3a2614;
+  --ok:#6cc08f; --ok-soft:#173222; --warn:#f0b35a; --warn-soft:#3a2c14; color-scheme:dark}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:17px;line-height:1.6}
+a{color:var(--accent)}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{background:var(--surface);border-bottom:1px solid var(--line)}
+.top .in{max-width:1180px;margin:0 auto;padding-block:12px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.brand{display:flex;gap:12px;align-items:center;text-decoration:none;color:var(--fg)}
+.brand img{width:46px;height:46px;border-radius:50%}
+.brand b{font-family:var(--display);font-size:22px;line-height:1;display:block}
+.brand small{color:var(--muted);font-size:13px}
+.cta{display:inline-flex;align-items:center;gap:10px;background:var(--accent);color:var(--accent-fg);text-decoration:none;font-weight:600;border-radius:8px;padding:12px 22px;font-size:17px;border:2px solid var(--accent)}
+.cta:hover{filter:brightness(1.07)}
+.cta:focus-visible{outline:3px solid var(--fg);outline-offset:3px}
+.cta.small{padding:8px 14px;font-size:15px}
+.cta svg{width:18px;height:18px;flex:none}
+.hero{max-width:1180px;margin:0 auto;padding-block:44px 28px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:36px;align-items:center}
+@media (max-width:860px){.hero{grid-template-columns:minmax(0,1fr);padding-block:28px 16px}}
+.eyebrow{font-family:var(--display);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-size:15px}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(36px,5vw,54px);line-height:1.04;margin:6px 0 14px;text-wrap:balance}
+h2{font-family:var(--display);font-weight:700;font-size:32px;line-height:1.1;margin:0 0 6px;text-wrap:balance}
+h3{font-size:19px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.lead{font-size:19px;color:var(--muted)}
+.need{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+.need h3{font-family:var(--display);font-size:22px;margin-bottom:10px}
+.need ul{margin:0;padding-left:20px}
+.need li{margin:4px 0}
+.layout{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:230px minmax(0,1fr);gap:40px;padding-block:20px 60px}
+@media (max-width:960px){.layout{grid-template-columns:minmax(0,1fr)}nav.toc{display:none}}
+nav.toc{position:sticky;top:20px;align-self:start;font-size:15px}
+nav.toc b{display:block;font-family:var(--display);font-size:17px;margin:14px 0 4px}
+nav.toc a{display:block;color:var(--muted);text-decoration:none;padding:3px 0 3px 12px;border-left:2px solid var(--line)}
+nav.toc a:hover{color:var(--fg);border-left-color:var(--accent)}
+main{min-width:0}
+.part{margin-top:44px;padding-top:8px;border-top:2px solid var(--accent)}
+.part:first-child{margin-top:0}
+.part>.eyebrow{display:block;margin-top:14px}
+.step{display:grid;grid-template-columns:52px minmax(0,1fr);gap:18px;margin-top:34px;scroll-margin-top:16px}
+@media (max-width:600px){.step{grid-template-columns:minmax(0,1fr);gap:8px}}
+.num{width:46px;height:46px;border-radius:50%;background:var(--accent);color:var(--accent-fg);font-family:var(--display);font-weight:700;font-size:24px;display:grid;place-items:center}
+.step ul,.step ol{margin:0 0 12px;padding-left:22px;max-width:68ch}
+.step li{margin:3px 0}
+figure{margin:14px 0 6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px;overflow:hidden}
+figure img{display:block;width:100%;height:auto;border-radius:6px;border:1px solid var(--line)}
+figcaption{font-size:14px;color:var(--muted);padding:8px 4px 2px}
+figure a{display:block}
+@media (max-width:600px){figcaption::after{content:" Antippen vergrößert das Bild."}}
+.tip,.warn{border-radius:10px;padding:12px 16px;margin:12px 0;max-width:72ch;font-size:16px}
+.tip{background:var(--ok-soft)}
+.tip b{color:var(--ok)}
+.warn{background:var(--warn-soft)}
+.warn b{color:var(--warn)}
+.examples{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:18px}
+.ex{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:6px}
+.ex .tag{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.ex h3{font-family:var(--display);font-size:22px;margin:0}
+.ex .calc{font-family:var(--mono);font-size:14px;background:var(--bg);border-radius:8px;padding:10px 12px;line-height:1.7;overflow-x:auto}
+.ex .res{font-family:var(--display);font-weight:700;font-size:26px;font-variant-numeric:tabular-nums}
+.ex .res small{font-family:var(--body);font-size:14px;font-weight:500;color:var(--muted)}
+.ex p{font-size:15.5px;margin:0}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+.tbl{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:12px 0}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+tr:last-child td{border-bottom:none}
+.pill{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;white-space:nowrap;background:var(--bg);border:1px solid var(--line)}
+.pill.sent{background:var(--accent-soft);border-color:transparent}
+.pill.paid{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.pill.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+details{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:10px 0}
+summary{cursor:pointer;font-weight:600}
+details p{margin:8px 0 0}
+.final{margin-top:48px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:26px;display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.final h2{margin:0}
+footer{max-width:1180px;margin:0 auto;padding-block:0 32px;color:var(--muted);font-size:14px}
+.mono{font-family:var(--mono);font-size:14px}
+</style>
+</head>
+<body>
+
+<header class="top gut"><div class="in">
+  <a class="brand" href="https://kiwi0571.github.io/hbv-abrechnung/"><img src="hbv-logo.jpg" alt=""><span><b>HBV Abrechnung</b><small>Anleitung für Abrechnende</small></span></a>
+  <a class="cta small" href="https://kiwi0571.github.io/hbv-abrechnung/">Zum Portal</a>
+</div></header>
+
+<div class="hero gut">
+  <div>
+    <div class="eyebrow">Hessischer Basketball Verband</div>
+    <h1>So rechnest du mit dem HBV-Abrechnungsportal ab</h1>
+    <p class="lead">Einmal registrieren, Profil ausfüllen, danach jede Abrechnung in wenigen Minuten einreichen. Das Portal rechnet nach HBV-Finanzordnung, Honorarrichtlinien und Schiedsrichterordnung und schickt alles als PDF an die Geschäftsstelle.</p>
+    <p style="margin-top:22px"><a class="cta" href="https://kiwi0571.github.io/hbv-abrechnung/">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      Zum Abrechnungsportal</a></p>
+  </div>
+  <aside class="need">
+    <h3>Das brauchst du</h3>
+    <ul>
+      <li>eine eigene E-Mail-Adresse</li>
+      <li>deine Bankverbindung (IBAN)</li>
+      <li>Belege als Foto oder PDF, zum Beispiel Parkticket, Bahnticket, Hotelrechnung, Kassenbon</li>
+      <li>etwa 5 Minuten für die erste Anmeldung</li>
+    </ul>
+  </aside>
+</div>
+
+<div class="layout gut">
+  <nav class="toc" aria-label="Inhalt">
+    <b>Konto anlegen</b>
+    <a href="#s1">1 Registrieren</a>
+    <a href="#s2">2 E-Mail bestätigen</a>
+    <a href="#s3">3 Profil ausfüllen</a>
+    <b>Abrechnen</b>
+    <a href="#s4">4 Kopfdaten</a>
+    <a href="#s5">5 Positionen</a>
+    <a href="#s6">6 Belege</a>
+    <a href="#s7">7 Prüfen und absenden</a>
+    <a href="#s8">8 Bestätigung</a>
+    <b>Danach</b>
+    <a href="#s9">Meine Abrechnungen</a>
+    <a href="#beispiele">Rechenbeispiele</a>
+    <a href="#fragen">Häufige Fragen</a>
+  </nav>
+
+  <main>
+    <section class="part">
+      <span class="eyebrow">Teil 1 · einmalig</span>
+      <h2>Konto anlegen</h2>
+
+      <div class="step" id="s1"><div class="num">1</div><div>
+        <h3>Registrieren</h3>
+        <p>Öffne das Portal und klicke auf <b>Neu registrieren</b>.</p>
+        <ol>
+          <li>E-Mail-Adresse eintragen. An diese Adresse gehen die Bestätigung und die Kopien deiner Abrechnungen.</li>
+          <li>Ein Passwort mit mindestens 8 Zeichen wählen und wiederholen.</li>
+          <li>Den Haken bei der Datenschutzinformation setzen.</li>
+          <li>Auf <b>Konto anlegen</b> klicken.</li>
+        </ol>
+        <figure><a href="anleitung/register.png" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"><img src="anleitung/register.png" width="1200" height="732" alt="Formular Registrieren mit E-Mail-Adresse, Passwort, Passwort wiederholen und Datenschutz-Haken" loading="lazy"></a><figcaption>Beispiel: Julia Beispiel registriert sich mit ihrer E-Mail-Adresse.</figcaption></figure>
+      </div></div>
+
+      <div class="step" id="s2"><div class="num">2</div><div>
+        <h3>E-Mail-Adresse bestätigen</h3>
+        <p>Du bekommst eine E-Mail von <b>HBV Abrechnung</b> (rechnungen@hbv-basketball.de) mit einem Bestätigungslink. Klicke einmal auf den Link. Das Portal öffnet sich und du bist angemeldet.</p>
+        <figure><a href="anleitung/verify.png" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"><img src="anleitung/verify.png" width="1200" height="481" alt="Hinweis E-Mail bestätigen mit Knopf Bestätigungsmail erneut senden" loading="lazy"></a><figcaption>Diesen Hinweis zeigt das Portal direkt nach der Registrierung.</figcaption></figure>
+        <div class="warn"><b>Wichtig:</b> Der Link funktioniert nur einmal. Wer ihn ein zweites Mal öffnet, sieht „Link abgelaufen“. Das Konto ist dann trotzdem bestätigt, einfach normal anmelden.</div>
+        <div class="tip"><b>Keine Mail?</b> Bitte im Spam-Ordner nachsehen. Auf der Seite gibt es außerdem den Knopf „Bestätigungsmail erneut senden“.</div>
+      </div></div>
+
+      <div class="step" id="s3"><div class="num">3</div><div>
+        <h3>Profil ausfüllen</h3>
+        <p>Nach der ersten Anmeldung landest du in <b>Mein Profil</b>. Diese Angaben trägst du nur einmal ein, sie stehen dann automatisch auf jeder Abrechnung.</p>
+        <ul>
+          <li><b>Person:</b> Name, Anschrift, Telefon</li>
+          <li><b>Bankverbindung:</b> Kontoinhaber/in und IBAN. Das Portal prüft die IBAN sofort.</li>
+          <li><b>Tätigkeit im HBV:</b> Bezirk, Trainerlizenz, Schiedsrichterlizenz und deine Funktionen zum Ankreuzen, mehrere sind möglich</li>
+        </ul>
+        <figure><a href="anleitung/profile.png" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"><img src="anleitung/profile.png" width="1200" height="1216" alt="Profilseite mit Person, Bankverbindung und Tätigkeit im HBV" loading="lazy"></a><figcaption>Beispiel: Julia ist Schiedsrichterin mit C-Lizenz, in der SRK und Staffelleiterin im Bezirk Gießen.</figcaption></figure>
+        <div class="tip"><b>Gut zu wissen:</b> Wer „Staffelleitung“ oder eine andere Funktion mit Pauschale ankreuzt, bekommt beim Abrechnen die passende Positionsart angeboten. Der Fortbildungszuschuss erscheint nur bei der Funktion „Lehr- und Trainerkommission (LTK)“.</div>
+        <p>Zum Schluss auf <b>Profil speichern</b> klicken. Deine Daten sehen nur du und die Geschäftsstelle.</p>
+      </div></div>
+    </section>
+
+    <section class="part">
+      <span class="eyebrow">Teil 2 · bei jeder Abrechnung</span>
+      <h2>Abrechnung erstellen und einreichen</h2>
+
+      <div class="step" id="s4"><div class="num">4</div><div>
+        <h3>Neue Abrechnung: Kopfdaten</h3>
+        <p>Klicke links auf <b>Neue Abrechnung</b> und fülle oben die Kopfdaten aus:</p>
+        <ul>
+          <li><b>Abrechnung für:</b> HBV oder einen Bezirk (Kassel, Gießen, Frankfurt, Darmstadt)</li>
+          <li><b>Zeitraum:</b> von und bis. Er wird beim Hinzufügen von Positionen automatisch ergänzt.</li>
+          <li><b>Aufwandskonto:</b> der Bereich, auf den die Kosten gebucht werden. Bist du unsicher, nimm den naheliegenden Bereich. Honorare und Pauschalen werden automatisch richtig zugeordnet, und die Geschäftsstelle prüft die Kontierung.</li>
+          <li><b>Anlass / Maßnahme:</b> zum Beispiel „C-Trainer-Ausbildung Modul 2“ oder „Schiedsrichtereinsätze Dezember“</li>
+        </ul>
+        <figure><a href="anleitung/new.png" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"><img src="anleitung/new.png" width="1200" height="1000" alt="Seite Neue Abrechnung mit Kopfdaten, Positionen und Betragskasten rechts" loading="lazy"></a><figcaption>Der Entwurf wird automatisch gespeichert. Du kannst jederzeit aufhören und später weitermachen.</figcaption></figure>
+      </div></div>
+
+      <div class="step" id="s5"><div class="num">5</div><div>
+        <h3>Positionen hinzufügen</h3>
+        <p>Klicke auf <b>Position hinzufügen</b> und wähle bei <b>Art der Position</b> aus, was du abrechnen möchtest:</p>
+        <div class="tbl"><table>
+          <thead><tr><th>Bereich</th><th>Positionsarten</th></tr></thead>
+          <tbody>
+            <tr><td>Reisekosten und Auslagen</td><td>PKW-Fahrt, Bahn/ÖPNV, Tagegeld, Übernachtung, Parken, Auslagen (Verpflegung, Material, Porto …)</td></tr>
+            <tr><td>Schiedsrichtereinsätze</td><td>Schiedsrichter 5gegen5, Schiedsrichter 3x3</td></tr>
+            <tr><td>Honorare</td><td>Schiedsrichter-Aus- und -Fortbildung, Trainerausbildung, LK- und TSP-Kader, Sonderveranstaltung, Fortbildungszuschuss, HBV-Camp, vereinbarter Sondersatz</td></tr>
+            <tr><td>Pauschalen</td><td>Erweitertes Präsidium, SR-Referent/in, SR-Einsatzleitung, Staffelleitung</td></tr>
+            <tr><td>Einnahmen</td><td>Eigenbeteiligung bei Lehrgängen (mindert die Abrechnung)</td></tr>
+          </tbody>
+        </table></div>
+        <p>Je nach Art erscheinen passende Felder. Unten im grauen Kasten siehst du sofort den <b>berechneten Betrag</b> und wie er zustande kommt. Mit <b>Position speichern</b> übernimmst du sie in die Abrechnung.</p>
+        <figure><a href="anleitung/editor.png" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"><img src="anleitung/editor.png" width="1200" height="1150" alt="Fenster Position bearbeiten für einen Schiedsrichtereinsatz mit berechnetem Betrag 69,20 Euro" loading="lazy"></a><figcaption>Beispiel: Schiedsrichtereinsatz Landesliga Herren mit 64 km Anreise: 50,00 € Spielleitung + 19,20 € Fahrt = 69,20 €.</figcaption></figure>
+      </div></div>
+
+      <div class="step" id="s6"><div class="num">6</div><div>
+        <h3>Belege hochladen</h3>
+        <p>Im selben Fenster lädst du unter <b>Belege</b> Fotos oder PDF-Dateien hoch. Auf dem Smartphone öffnet „Dateien auswählen“ direkt Kamera oder Galerie: Parkticket fotografieren, fertig.</p>
+        <ul>
+          <li><b>Pflicht</b> sind Belege bei Bahn/ÖPNV, Übernachtung, Parken, Auslagen, Sonderveranstaltungen und beim Fortbildungszuschuss, außerdem wenn ein Honorar bar an eine andere Person ausgezahlt wurde (Quittung).</li>
+          <li>Bei allen anderen Positionen sind Belege freiwillig, zum Beispiel eine Teilnehmerliste.</li>
+          <li>Je Datei höchstens 15 MB. Fotos werden automatisch verkleinert.</li>
+        </ul>
+        <figure><a href="anleitung/editor_beleg.png" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"><img src="anleitung/editor_beleg.png" width="1200" height="950" alt="Fenster Position bearbeiten für Parken mit hochgeladenem Parkticket" loading="lazy"></a><figcaption>Beispiel: Parkgebühr 4,50 € mit dem Foto des Parktickets als Beleg.</figcaption></figure>
+        <div class="tip"><b>So kommen die Belege an:</b> Beim Absenden fügt das Portal Abrechnung und alle Belege zu einer einzigen PDF-Datei zusammen. Fotos werden dabei zu PDF-Seiten.</div>
+      </div></div>
+
+      <div class="step" id="s7"><div class="num">7</div><div>
+        <h3>Prüfen und absenden</h3>
+        <p>Der Kasten rechts zeigt den <b>Auszahlungsbetrag</b> und prüft deine Angaben:</p>
+        <ul>
+          <li><b>Grün „Alles vollständig“:</b> Du kannst absenden.</li>
+          <li><b>Rot:</b> Hier fehlt noch etwas, zum Beispiel ein Pflichtbeleg oder ein Profilfeld. Erst wenn alles erledigt ist, wird der Absende-Knopf aktiv.</li>
+          <li><b>Gelbe Hinweise:</b> zum Beispiel wenn eine Maßnahme länger als 6 Wochen zurückliegt. Absenden geht trotzdem.</li>
+        </ul>
+        <p>Mit <b>PDF-Vorschau</b> siehst du genau das Dokument, das die Geschäftsstelle bekommt. Setze dann den Haken bei „Ich versichere die Richtigkeit …“ (er ersetzt die Unterschrift) und klicke auf <b>Verbindlich absenden</b>.</p>
+        <figure><a href="anleitung/ready.png" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"><img src="anleitung/ready.png" width="1200" height="900" alt="Abrechnung mit gesetztem Bestätigungshaken und aktivem Knopf Verbindlich absenden" loading="lazy"></a><figcaption>Mit gesetztem Haken wird „Verbindlich absenden“ aktiv.</figcaption></figure>
+        <div class="warn"><b>Nach dem Absenden</b> lässt sich die Abrechnung nicht mehr ändern. Bemerkst du danach einen Fehler, schreib an <a href="mailto:rechnungen@hbv-basketball.de">rechnungen@hbv-basketball.de</a>. Die Geschäftsstelle korrigiert die Abrechnung, und du bekommst die korrigierte Fassung per E-Mail.</div>
+      </div></div>
+
+      <div class="step" id="s8"><div class="num">8</div><div>
+        <h3>Bestätigung</h3>
+        <p>Das Portal vergibt eine Abrechnungsnummer, zum Beispiel <span class="mono">2026-0012</span>, und schickt die PDF an die Geschäftsstelle. Du bekommst eine Kopie per E-Mail.</p>
+        <figure><a href="anleitung/sent.png" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"><img src="anleitung/sent.png" width="1200" height="386" alt="Bestätigung Abrechnung 2026-0012 eingereicht" loading="lazy"></a><figcaption>So sieht die Bestätigung nach dem Absenden aus.</figcaption></figure>
+      </div></div>
+    </section>
+
+    <section class="part" id="s9">
+      <span class="eyebrow">Teil 3 · danach</span>
+      <h2>Meine Abrechnungen</h2>
+      <p>Unter <b>Meine Abrechnungen</b> findest du alle eingereichten Abrechnungen und deinen aktuellen Entwurf. Jede eingereichte Abrechnung kannst du als PDF ansehen oder <b>als Vorlage kopieren</b>. Das spart Arbeit, wenn du jeden Monat ähnliche Fahrten abrechnest.</p>
+      <figure><a href="anleitung/list.png" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"><img src="anleitung/list.png" width="1200" height="623" alt="Liste Meine Abrechnungen mit Entwurf, versendeter und ausgezahlter Abrechnung" loading="lazy"></a><figcaption>Beispiel: ein Entwurf, eine eingereichte und eine bereits ausgezahlte Abrechnung.</figcaption></figure>
+      <div class="tbl"><table>
+        <thead><tr><th>Status</th><th>Bedeutung</th></tr></thead>
+        <tbody>
+          <tr><td><span class="pill">Entwurf</span></td><td>noch nicht abgeschickt, jederzeit bearbeitbar</td></tr>
+          <tr><td><span class="pill sent">versendet</span></td><td>bei der Geschäftsstelle eingegangen, Auszahlung folgt</td></tr>
+          <tr><td><span class="pill paid">ausgezahlt</span></td><td>der Betrag wurde überwiesen</td></tr>
+          <tr><td><span class="pill warn">korrigiert</span></td><td>die Geschäftsstelle hat etwas angepasst, Details stehen in der PDF</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section class="part" id="beispiele">
+      <span class="eyebrow">Beispiele</span>
+      <h2>So rechnet das Portal</h2>
+      <p>Die Beträge berechnet das Portal automatisch nach den aktuellen Sätzen. Diese Beispiele zeigen, was du eingibst und was herauskommt.</p>
+      <div class="examples">
+        <article class="ex"><span class="tag">Reisekosten · PKW-Fahrt</span><h3>Fahrt zur Fortbildung</h3>
+          <p>Gießen – Frankfurt und zurück, 132 km, allein gefahren.</p>
+          <div class="calc">132 km × 0,30 €</div><div class="res">39,60 €</div>
+          <p>Mit zwei Mitfahrenden steigt der Satz um je 0,02 €/km: 132 km × 0,34 € = 44,88 €. Namen der Mitfahrenden eintragen.</p></article>
+        <article class="ex"><span class="tag">Schiedsrichter 5gegen5</span><h3>Landesliga Herren</h3>
+          <p>Spiel durchgeführt, 64 km mit dem eigenen PKW.</p>
+          <div class="calc">50,00 € Spielleitung<br>+ 64 km × 0,30 €</div><div class="res">69,20 €</div>
+          <p>Zu zweit im PKW gefahren: 0,32 €/km für die fahrende Person. Wer mitfährt, wählt „mitgefahren“ und bekommt nur das Honorar.</p></article>
+        <article class="ex"><span class="tag">Schiedsrichter 3x3</span><h3>Qualifier-Turnier</h3>
+          <p>Einsatz von 10:00 bis 17:30 Uhr, 30 Minuten Pause, 40 km Anreise, 4,00 € Parken.</p>
+          <div class="calc">7 Std. × 14,00 €<br>+ 40 km × 0,30 € + 4,00 €</div><div class="res">114,00 €</div>
+          <p>Beim normalen Tour Stop gelten 12,00 € je Stunde. Für das Parken bitte das Ticket hochladen.</p></article>
+        <article class="ex"><span class="tag">Reisekosten · Tagegeld</span><h3>Zweitägiger Lehrgang</h3>
+          <p>Abreise Samstag 8:00 Uhr, Rückkehr Sonntag 18:00 Uhr, Frühstück gestellt.</p>
+          <div class="calc">14,00 € (Anreisetag ab 8 Std.)<br>+ 14,00 € (Abreisetag ab 8 Std.)<br>− 5,60 € Frühstück</div><div class="res">22,40 €</div>
+          <p>Volle Zwischentage bringen 28,00 €. Gestellte Mahlzeiten einfach als Anzahl eintragen.</p></article>
+        <article class="ex"><span class="tag">Honorar · Trainerausbildung</span><h3>Referent/in</h3>
+          <p>4 Unterrichtseinheiten (je 45 Min.) in der C-Trainer-Ausbildung.</p>
+          <div class="calc">4 UE × 25,00 €</div><div class="res">100,00 €</div>
+          <p>Als Prüfer/in gelten 20,00 € je UE.</p></article>
+        <article class="ex"><span class="tag">Pauschale · Staffelleitung</span><h3>Je Staffel eine Position</h3>
+          <p>Bezirksliga Herren mit 10 Mannschaften, Landesliga U16 männlich mit 8 Mannschaften.</p>
+          <div class="calc">10 × 5,00 € (Bezirksebene)<br>8 × 10,00 € (überbezirklich)</div><div class="res">50,00 € + 80,00 €</div>
+          <p>Landes- und Oberliga (Jugend und Senioren) zählen 10,00 € je Team, alle Ligen auf Bezirksebene 5,00 €.</p></article>
+        <article class="ex"><span class="tag">Einnahme · Eigenbeteiligung</span><h3>Lehrgang mit Barzahlung</h3>
+          <p>16 Kaderathletinnen × 2 Tage × 15,00 € bar eingenommen. Ausgaben: Verpflegung, Assistent, Fahrt zusammen 470,40 €.</p>
+          <div class="calc">470,40 € Ausgaben<br>− 480,00 € Eigenbeteiligung</div><div class="res">9,60 € <small>an den HBV überweisen</small></div>
+          <p>Ist der Saldo negativ, zeigt das Portal „An den HBV zu überweisen“ mit der Abrechnungsnummer als Verwendungszweck.</p></article>
+        <article class="ex"><span class="tag">Auslagen · Parken</span><h3>Parkgebühr mit Foto</h3>
+          <p>Parkhaus Stadthalle Wetzlar, 4,50 €, Parkticket mit dem Smartphone fotografiert.</p>
+          <div class="calc">laut Beleg</div><div class="res">4,50 €</div>
+          <p>Ohne hochgeladenen Beleg lässt sich diese Position nicht speichern.</p></article>
+      </div>
+    </section>
+
+    <section class="part" id="fragen">
+      <span class="eyebrow">Hilfe</span>
+      <h2>Häufige Fragen</h2>
+      <details><summary>Ich habe keine Bestätigungsmail bekommen.</summary>
+        <p>Bitte im Spam- oder Werbung-Ordner nachsehen. Absender ist rechnungen@hbv-basketball.de. Versuchst du dich anzumelden, bietet das Portal „Bestätigungsmail erneut senden“ an.</p></details>
+      <details><summary>Der Bestätigungslink zeigt „abgelaufen“.</summary>
+        <p>Der Link gilt nur einmal. Wurde er schon geöffnet, ist dein Konto bestätigt. Melde dich einfach im Portal mit E-Mail-Adresse und Passwort an.</p></details>
+      <details><summary>Ich habe mein Passwort vergessen.</summary>
+        <p>Auf der Anmeldeseite auf „Passwort vergessen“ klicken und die E-Mail-Adresse eingeben. Über den Link in der E-Mail legst du ein neues Passwort fest.</p></details>
+      <details><summary>Kann ich das Portal auf dem Smartphone nutzen?</summary>
+        <p>Ja. Das Portal funktioniert im Browser auf Smartphone, Tablet und Computer. Belege fotografierst du direkt beim Hochladen.</p></details>
+      <details><summary>Bis wann muss ich abrechnen?</summary>
+        <p>Maßnahmen innerhalb von 6 Wochen (§ 10 HBV-Finanzordnung), Auslagen mindestens vierteljährlich (§ 12). Das Portal weist auf spätere Abrechnungen hin, blockiert sie aber nicht.</p></details>
+      <details><summary>Ich habe nach dem Absenden einen Fehler bemerkt.</summary>
+        <p>Schreib eine kurze E-Mail an rechnungen@hbv-basketball.de mit der Abrechnungsnummer. Die Geschäftsstelle korrigiert die Abrechnung, jede Änderung wird mit Grund vermerkt, und du bekommst die korrigierte PDF.</p></details>
+      <details><summary>Ich habe Geld für den HBV bar eingenommen.</summary>
+        <p>Trage die Eigenbeteiligung als Position „Einnahme Eigenbeteiligung“ ein. Sie wird von deinen Ausgaben abgezogen. Bleibt ein Betrag für den HBV übrig, überweist du ihn mit der Abrechnungsnummer als Verwendungszweck.</p></details>
+      <details><summary>Wer sieht meine Daten?</summary>
+        <p>Nur du und die Geschäftsstelle des HBV. Belege und Bankverbindung werden ausschließlich für die Abrechnung verwendet.</p></details>
+    </section>
+
+    <div class="final">
+      <div><h2>Bereit?</h2><p style="margin:0">Fragen zum Portal: <a href="mailto:rechnungen@hbv-basketball.de">rechnungen@hbv-basketball.de</a></p></div>
+      <a class="cta" href="https://kiwi0571.github.io/hbv-abrechnung/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        Zum Abrechnungsportal</a>
+    </div>
+  </main>
+</div>
+
+<footer class="gut">Hessischer Basketball Verband e. V. · Die Bildschirmfotos zeigen Beispieldaten.</footer>
+</body>
+</html>
