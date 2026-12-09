@@ -9,5 +9,5 @@ window.HBV_CONFIG = {
   /* Name der Supabase-Funktion, die die Abrechnungen per E-Mail verschickt */
   functionName: 'send-claim',
   /* Adresse, unter der die Seite erreichbar ist. Leer lassen = aktuelle Adresse verwenden. */
-  siteUrl: ''
+  siteUrl: 'https://kiwi0571.github.io/hbv-abrechnung/'
 };

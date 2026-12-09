@@ -12,7 +12,7 @@ Für ein neues Projekt: beide Dateien aus `supabase/migrations/` nacheinander im
 
 1. **Authentication → Sign In / Providers → Email**: „Confirm email“ einschalten.
 2. **Authentication → URL Configuration**:
-   - Site URL: die Adresse der Seite, z. B. `https://<github-name>.github.io/hbv-abrechnung/` oder später `https://abrechnung.hbv-basketball.de/`
+   - Site URL: die Adresse der Seite, `https://kiwi0571.github.io/hbv-abrechnung/` (bei eigener Domain später anpassen, auch in `app/config.js` unter `siteUrl`)
    - Redirect URLs: dieselbe Adresse eintragen
 3. **Authentication → Emails → SMTP Settings** („Enable custom SMTP“). Ohne eigenes SMTP verschickt Supabase Bestätigungsmails nur an Mitglieder des Supabase-Teams.
    - Sender email: `rechnungen@hbv-basketball.de`
