@@ -4,10 +4,9 @@ Diese Schritte sind einmalig nötig. Zugangsdaten (Mail-Passwort, geheime Schlü
 
 ## 1. Supabase-Projekt vorbereiten
 
-1. Im Supabase-Dashboard das HBV-Projekt öffnen (oder ein neues Projekt in der Region Frankfurt anlegen).
-2. **SQL Editor** → Inhalt von `supabase/migrations/20261209000000_abrechnungsportal.sql` einfügen → **Run**.
-   Das legt die Tabellen, die Zugriffsregeln und den privaten Speicher `belege` an.
-3. **Project Settings → API**: „Project URL“ und den öffentlichen Schlüssel („anon“ bzw. „publishable“) in `app/config.js` eintragen.
+**Erledigt:** Das Projekt „HBV Abrechnung“ (Frankfurt, ID `qnuqtvbztdkhjxqonhcn`) ist angelegt. Tabellen, Zugriffsregeln, der private Speicher `belege` und die Mailfunktion `send-claim` sind eingespielt. Adresse und öffentlicher Schlüssel stehen in `app/config.js`.
+
+Für ein neues Projekt: beide Dateien aus `supabase/migrations/` nacheinander im **SQL Editor** ausführen und `app/config.js` anpassen.
 
 ## 2. Anmeldung und Bestätigungsmails
 
@@ -30,9 +29,8 @@ Diese Schritte sind einmalig nötig. Zugangsdaten (Mail-Passwort, geheime Schlü
 
 ## 3. Mailversand der Abrechnungen
 
-1. **Edge Functions → Deploy a new function → Via Editor**, Name `send-claim`, Inhalt von `supabase/functions/send-claim/index.ts` einfügen, deployen.
-   Alternativ mit der Supabase CLI: `supabase functions deploy send-claim`.
-2. **Edge Functions → Secrets** anlegen:
+1. Die Funktion `send-claim` ist bereits eingespielt. Bei Änderungen erneut deployen, z. B. mit der Supabase CLI: `supabase functions deploy send-claim`.
+2. **Edge Functions → Secrets** anlegen (noch offen, nur hier steht das Postfach-Passwort):
 
    | Name | Wert |
    |---|---|

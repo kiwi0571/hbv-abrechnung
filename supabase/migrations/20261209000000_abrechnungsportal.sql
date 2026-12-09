@@ -1,5 +1,6 @@
 -- HBV-Abrechnungsportal: Tabellen, Zugriffsregeln und Belegspeicher
--- Einmal im Supabase-Dashboard unter „SQL Editor“ ausführen.
+-- Erster Teil. Danach folgt 20261209000100_hilfsfunktionen_privat.sql (Hilfsfunktionen im nicht öffentlichen Schema).
+-- Im Projekt „HBV Abrechnung“ (qnuqtvbztdkhjxqonhcn) bereits eingespielt.
 
 -- ---------------------------------------------------------------
 -- Tabellen

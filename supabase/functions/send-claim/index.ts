@@ -56,11 +56,17 @@ Deno.serve(async (req) => {
 
   const { data: cfg } = await admin.from("app_config").select("value").eq("key", "settings").maybeSingle();
   const recipient = cfg?.value?.recipient || Deno.env.get("MAIL_TO") || "rechnungen@hbv-basketball.de";
+  if (!Deno.env.get("SMTP_HOST") || !Deno.env.get("SMTP_USER") || !Deno.env.get("SMTP_PASS")) {
+    const msg = "Der Mailversand ist noch nicht eingerichtet (SMTP-Zugang fehlt in den Supabase-Secrets).";
+    await admin.from("claims").update({ mail_error: msg }).eq("id", claim.id);
+    return json({ error: msg }, 503);
+  }
   const from = Deno.env.get("MAIL_FROM") || Deno.env.get("SMTP_USER")!;
+  const port = Number(Deno.env.get("SMTP_PORT") || 465);
   const transporter = nodemailer.createTransport({
     host: Deno.env.get("SMTP_HOST"),
-    port: Number(Deno.env.get("SMTP_PORT") || 465),
-    secure: Number(Deno.env.get("SMTP_PORT") || 465) === 465,
+    port,
+    secure: port === 465,
     auth: { user: Deno.env.get("SMTP_USER"), pass: Deno.env.get("SMTP_PASS") },
   });
 
