@@ -1,6 +1,7 @@
 // Supabase Edge Function „send-claim“
 // Verschickt die eingereichte Abrechnung als eine einzige PDF-Datei (Abrechnung + alle Belege)
 // an das Rechnungspostfach und eine Kopie an die einreichende Person.
+// Modus "deleted": Hinweis-Mail ohne Anhang, wenn die Geschäftsstelle eine Abrechnung löscht.
 //
 // Benötigte Secrets (Supabase-Dashboard → Edge Functions → Secrets):
 //   SMTP_HOST  z. B. hbv-basketball.de
@@ -21,7 +22,7 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const eur = (n: number) => new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(n || 0);
-const safe = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^\w.-]+/g, "_");
+const safe = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w.-]+/g, "_");
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -35,30 +36,25 @@ Deno.serve(async (req) => {
   if (userError || !user) return json({ error: "Nicht angemeldet." }, 401);
   const admin = createClient(url, service);
 
-  let body: { claimId?: string; mode?: string };
+  let body: { claimId?: string; mode?: string; reason?: string };
   try { body = await req.json(); } catch { return json({ error: "Ungültige Anfrage." }, 400); }
-  const mode = body.mode === "correction" ? "correction" : "submit";
+  const mode = body.mode === "correction" || body.mode === "deleted" ? body.mode : "submit";
 
   const { data: claim, error: claimError } = await admin.from("claims").select("*").eq("id", String(body.claimId ?? "")).single();
   if (claimError || !claim) return json({ error: "Abrechnung nicht gefunden." }, 404);
   const { data: caller } = await admin.from("profiles").select("role, blocked").eq("id", user.id).single();
   const isAdmin = caller?.role === "admin" && !caller?.blocked;
   if (!isAdmin && (claim.user_id !== user.id || caller?.blocked)) return json({ error: "Keine Berechtigung." }, 403);
-  if (mode === "correction" && !isAdmin) return json({ error: "Nur die Geschäftsstelle kann Korrekturen versenden." }, 403);
+  if (mode !== "submit" && !isAdmin) return json({ error: "Nur die Geschäftsstelle darf das." }, 403);
   if (claim.status === "entwurf") return json({ error: "Die Abrechnung ist noch nicht eingereicht." }, 400);
 
   const d = claim.data ?? {};
   const snap = d.snapshot ?? {};
-  const path = d.pdfPath || `${claim.user_id}/${claim.id}/abrechnung.pdf`;
-  const { data: file, error: fileError } = await admin.storage.from("belege").download(path);
-  if (fileError || !file) return json({ error: "Das PDF der Abrechnung fehlt." }, 409);
-  const pdf = new Uint8Array(await file.arrayBuffer());
-
   const { data: cfg } = await admin.from("app_config").select("value").eq("key", "settings").maybeSingle();
   const recipient = cfg?.value?.recipient || Deno.env.get("MAIL_TO") || "rechnungen@hbv-basketball.de";
   if (!Deno.env.get("SMTP_HOST") || !Deno.env.get("SMTP_USER") || !Deno.env.get("SMTP_PASS")) {
     const msg = "Der Mailversand ist noch nicht eingerichtet (SMTP-Zugang fehlt in den Supabase-Secrets).";
-    await admin.from("claims").update({ mail_error: msg }).eq("id", claim.id);
+    if (mode !== "deleted") await admin.from("claims").update({ mail_error: msg }).eq("id", claim.id);
     return json({ error: msg }, 503);
   }
   const from = Deno.env.get("MAIL_FROM") || Deno.env.get("SMTP_USER")!;
@@ -69,6 +65,23 @@ Deno.serve(async (req) => {
     secure: port === 465,
     auth: { user: Deno.env.get("SMTP_USER"), pass: Deno.env.get("SMTP_PASS") },
   });
+
+  if (mode === "deleted") {
+    const reason = String(body.reason ?? "").slice(0, 500);
+    const who = `${snap.nachname ?? ""}, ${snap.vorname ?? ""}`;
+    const text = `Die Abrechnung ${claim.nr} (${who}, ${d.fuer ?? ""}, Anlass: ${d.anlass ?? ""}, ${eur(Number(claim.total ?? 0))}) wurde von der Geschäftsstelle gelöscht.\nGrund: ${reason}\n\nFalls diese Abrechnung bereits verbucht wurde, bitte die Buchung stornieren.`;
+    try {
+      await transporter.sendMail({ from, to: recipient, subject: `Gelöscht: Abrechnung ${claim.nr} – ${who}`, text });
+      if (snap.email) await transporter.sendMail({ from, to: snap.email, replyTo: recipient, subject: `Deine Abrechnung ${claim.nr} wurde gelöscht`,
+        text: `Hallo ${snap.vorname ?? ""},\n\ndie Geschäftsstelle hat deine Abrechnung ${claim.nr} gelöscht.\nGrund: ${reason}\n\nBei Fragen antworte einfach auf diese E-Mail.\n\nViele Grüße\nHessischer Basketball Verband` });
+      return json({ ok: true });
+    } catch (e) { return json({ error: `E-Mail-Versand fehlgeschlagen: ${e instanceof Error ? e.message : String(e)}` }, 502); }
+  }
+
+  const path = d.pdfPath || `${claim.user_id}/${claim.id}/abrechnung.pdf`;
+  const { data: file, error: fileError } = await admin.storage.from("belege").download(path);
+  if (fileError || !file) return json({ error: "Das PDF der Abrechnung fehlt." }, 409);
+  const pdf = new Uint8Array(await file.arrayBuffer());
 
   const name = `${snap.nachname ?? ""}, ${snap.vorname ?? ""}`;
   const total = Number(claim.total ?? d.total ?? 0);

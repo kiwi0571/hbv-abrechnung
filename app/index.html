@@ -160,7 +160,7 @@ tfoot td{font-weight:600}
 const LOGO='hbv-logo.jpg';
 const BEZIRKE=['Kassel','Gießen','Frankfurt','Darmstadt'];
 const FUNKTIONEN_22={erwpraes:'Erweitertes Präsidium',srref:'SR-Referent/in',sreinsatz:'SR-Einsatzleitung',staffel:'Staffelleitung'};
-const FUNKTIONEN_WEITERE={ltk:'Lehr- und Trainerkommission (LTK)',srk:'Schiedsrichterkommission (SRK)',landestrainer:'Landestrainer/in',honorartrainer:'Honorartrainer/in',
+const FUNKTIONEN_WEITERE={schiedsrichter:'Schiedsrichter/in',ltk:'Lehr- und Trainerkommission (LTK)',srk:'Schiedsrichterkommission (SRK)',landestrainer:'Landestrainer/in',honorartrainer:'Honorartrainer/in',
   geschaeftsstelle:'Geschäftsstelle',jugendausschuss:'Jugendausschuss',finanzkommission:'Finanzkommission',finanzpruefung:'Finanzprüfungsausschuss'};
 const FUNKTIONEN={...FUNKTIONEN_22,...FUNKTIONEN_WEITERE};
 const funktionenText=fs=>(fs||[]).map(f=>FUNKTIONEN[f]).filter(Boolean).join(', ');
@@ -237,12 +237,37 @@ const KONTEN_SEED=[
 const fmtKonto=nr=>nr?String(nr).slice(0,4)+' '+String(nr).slice(4):'–';
 function kontoName(nr){const k=(state.accounts||[]).find(a=>a.nr===nr);return k?k.name:''}
 const kontoLabel=nr=>nr?`${fmtKonto(nr)} · ${kontoName(nr)}`:'';
-function kontoOptions(sel,mode,auto){let h='';
+/* Welche Konten zu welcher Funktion passen: ganze Bereiche (g) und einzelne Konten (k) */
+const FUNKTION_KONTEN={
+  schiedsrichter:{g:['Schiedsrichterwesen'],k:['66521','66522','66523','66524','68501','68503','68505']},
+  srk:{g:['Schiedsrichterwesen'],k:['66503','66521','66522','66523','66524','68501','68503','68505']},
+  srref:{g:['Schiedsrichterwesen'],k:['66503']},
+  sreinsatz:{g:['Schiedsrichterwesen'],k:['66503','68501','68503','68505']},
+  staffel:{g:['Spielbetrieb'],k:[]},
+  erwpraes:{g:['Gremien und Präsidium'],k:[]},
+  ltk:{g:['Lehr- und Trainerkommission','Lehr- und Trainerwesen'],k:['66504','68211']},
+  landestrainer:{g:['Leistungssport','Erträge Eigenbeteiligung','Camps (Zweckbetrieb 1)'],k:['66571','66572','66573','66574','66575','63001']},
+  honorartrainer:{g:['Leistungssport','Lehr- und Trainerwesen','Camps (Zweckbetrieb 1)','Erträge Eigenbeteiligung'],k:['63001']},
+  geschaeftsstelle:{g:['Hauptamt und Geschäftsstelle','Sonstiges'],k:[]},
+  jugendausschuss:{g:[],k:['66502','66510','68501','68511','63030']},
+  finanzkommission:{g:[],k:['66549','66552','63000']},
+  finanzpruefung:{g:[],k:['66505']}};
+function relevantKonten(user){const set=new Set();if(!user||!user.profile)return set;
+  for(const f of user.profile.funktionen||[]){const m=FUNKTION_KONTEN[f];if(!m)continue;
+    for(const a of state.accounts)if(m.g.includes(a.gruppe))set.add(a.nr);for(const k of m.k)set.add(k)}
+  return set}
+function kontoOptions(sel,mode,auto,user){let h='';
   if(mode==='header')h+='<option value="">bitte wählen</option>';
   if(mode==='none')h+='<option value="">kein Standardkonto</option>';
   if(mode==='auto')h+=`<option value="">Automatisch: ${esc(auto?kontoLabel(auto):'wie Abrechnung')}</option>`;
-  for(const g of KGRUPPEN){const ks=state.accounts.filter(a=>a.gruppe===g&&(a.aktiv||a.nr===sel));if(!ks.length)continue;
-    h+=`<optgroup label="${esc(g)}">${ks.map(a=>`<option value="${a.nr}" ${a.nr===sel?'selected':''}>${fmtKonto(a.nr)} · ${esc(a.name)}</option>`).join('')}</optgroup>`}
+  const rel=relevantKonten(user),opt=(a,dim)=>`<option value="${a.nr}" ${a.nr===sel?'selected':''}${dim?' class="dim" style="color:var(--muted)"':' style="color:var(--fg);font-weight:600"'}>${fmtKonto(a.nr)} · ${esc(a.name)}</option>`;
+  const list=g=>state.accounts.filter(a=>a.gruppe===g&&(a.aktiv||a.nr===sel));
+  if(rel.size){
+    const top=KGRUPPEN.flatMap(g=>list(g).filter(a=>rel.has(a.nr)));
+    if(top.length)h+=`<optgroup label="Passend zu deinen Funktionen">${top.map(a=>opt(a,false)).join('')}</optgroup>`;
+    for(const g of KGRUPPEN){const ks=list(g).filter(a=>!rel.has(a.nr));if(ks.length)h+=`<optgroup label="Weitere Konten · ${esc(g)}">${ks.map(a=>opt(a,true)).join('')}</optgroup>`}
+    return h}
+  for(const g of KGRUPPEN){const ks=list(g);if(ks.length)h+=`<optgroup label="${esc(g)}">${ks.map(a=>`<option value="${a.nr}" ${a.nr===sel?'selected':''}>${fmtKonto(a.nr)} · ${esc(a.name)}</option>`).join('')}</optgroup>`}
   return h}
 
 /* ---------- helpers ---------- */
@@ -517,7 +542,8 @@ function evalItem(it,ctx){
   if(T.beleg==='pflicht'&&!(it.receipts||[]).length)errors.push('Beleg fehlt (Pflicht für diese Art).');
   if(T.group==='honorar'&&String(d.empfaenger||'').trim()&&!(it.receipts||[]).length)errors.push('Bitte die Quittung der Person hochladen, an die bar ausgezahlt wurde.');
   const dt=itemDate(it);
-  if(dt){if(dt>todayKey())errors.push('Das Datum liegt in der Zukunft.');
+  if(dt&&!/^20\d\d-/.test(dt))errors.push('Bitte das Datum prüfen, die Jahreszahl ist unvollständig.');
+  else if(dt){if(dt>todayKey())errors.push('Das Datum liegt in der Zukunft.');
     else if(dt<daysAgo(42))warnings.push('Liegt mehr als 6 Wochen zurück (§ 10 Abs. 3 FO). Die Erstattung kann abgelehnt werden.');
     else if(T.group==='reise'&&quarter(dt)<quarter(todayKey()))warnings.push('Stammt aus einem abgeschlossenen Quartal (§ 12 Abs. 2 FO).');}
   return{amount:r2((T.sign||1)*Math.max(0,r.amount||0)),detail:r.detail||'',errors,warnings};
@@ -550,7 +576,7 @@ const sb=(window.supabase&&CFG.supabaseUrl&&CFG.supabaseAnonKey)?window.supabase
 const DEFAULT_SETTINGS={recipient:'rechnungen@hbv-basketball.de',hbvBank:'',tourstops:[],gegenkonto:'33100',berater:'',mandant:'',skl:5};
 const PROFILE_DEFAULT={vorname:'',nachname:'',strasse:'',hausnr:'',plz:'',ort:'',telefon:'',kontoinhaber:'',iban:'',bic:'',bezirk:'',funktionen:[],lizenz:'',srlizenz:''};
 let state={users:[],claims:[],rates:RATE_SEED.map(r=>({...r})),accounts:KONTEN_SEED.map(k=>({...k})),specials:[],settings:{...DEFAULT_SETTINGS},session:{userId:null,route:'login'}};
-let ui={busy:null,sEdit:null,editor:null,pdf:null,detail:null,dx:null,confirmDiscard:false,rateEdit:null,filter:{status:'',fuer:'',q:''},regMsg:null,okMsg:null,sendResult:null};
+let ui={busy:null,del:null,sEdit:null,editor:null,pdf:null,detail:null,dx:null,confirmDiscard:false,rateEdit:null,filter:{status:'',fuer:'',q:''},regMsg:null,okMsg:null,sendResult:null};
 const errText=e=>(e&&(e.message||e.error_description||e.msg))||String(e);
 const siteUrl=()=>CFG.siteUrl||(location.origin+location.pathname);
 function toUser(r){return{id:r.id,email:r.email||'',role:r.role||'user',blocked:!!r.blocked,stdKonto:r.std_konto||'',verified:true,createdAt:(r.created_at||'').slice(0,10),profile:{...PROFILE_DEFAULT,...(r.data||{})}}}
@@ -699,7 +725,8 @@ function claimIssues(c,u){
   const errors=[],warnings=[];const miss=profileMissing(u);
   if(miss.length)errors.push(`Profil unvollständig: ${miss.join(', ')}.`);
   if(!c.anlass.trim())errors.push('Anlass / Maßnahme fehlt.');
-  if(!c.von)errors.push('Zeitraum „von“ fehlt.');
+  if(!c.von)errors.push('Datum bzw. „Zeitraum von“ fehlt.');
+  for(const [k,l] of [['von','Tag / Zeitraum von'],['bis','bis']])if(c[k]&&!/^20\d\d-/.test(c[k]))errors.push(`${l}: Bitte das Datum prüfen (Jahr ${c[k].slice(0,4).replace(/^0+/,'')||'?'}).`);
   if(c.bis&&c.von&&c.bis<c.von)errors.push('Das Ende des Zeitraums liegt vor dem Beginn.');
   if(!c.konto)errors.push('Aufwandskonto (Kontierung) fehlt.');
   if(!c.items.length)errors.push('Es gibt noch keine Position.');
@@ -715,13 +742,13 @@ function newView(u){
       <td class="muted" style="font-size:13.5px">${esc(ev.detail)}<br>Konto ${esc(kontoLabel(itemKonto(it,c,u))||'–')}</td><td class="num">${eur(ev.amount)}</td>
       <td><div class="row"><button class="btn small" data-act="editItem" data-id="${it.id}">Bearbeiten</button><button class="btn small danger" data-act="delItem" data-id="${it.id}">Löschen</button></div></td></tr>`}).join('');
   const opts=['HBV',...BEZIRKE.map(b=>'Bezirk '+b)];
-  const cc=`<label class="fld wide"><span>Aufwandskonto (Kontierung)</span><select id="h_konto" data-h="konto">${kontoOptions(c.konto,'header')}</select><small class="muted">Gilt für alle Positionen, bei denen nichts anderes gewählt ist. Honorare und Pauschalen werden automatisch passend kontiert.</small></label>`;
+  const cc=`<label class="fld wide"><span>Aufwandskonto (Kontierung)</span><select id="h_konto" data-h="konto">${kontoOptions(c.konto,'header','',u)}</select><small class="muted">Gilt für alle Positionen, bei denen nichts anderes gewählt ist. Oben stehen die Konten, die zu deinen Funktionen im Profil passen. Honorare und Pauschalen werden automatisch passend kontiert.</small></label>`;
   return`<h1>Neue Abrechnung</h1><p class="sub">Der Entwurf wird automatisch gespeichert. </p>
   <div class="split"><div class="stack">
     <section class="card"><h2>Kopfdaten</h2><div class="grid">
       <label class="fld"><span>Abrechnung für</span><select id="h_fuer" data-h="fuer">${opts.map(o=>`<option ${c.fuer===o?'selected':''}>${o}</option>`).join('')}</select></label>
-      <label class="fld"><span>Zeitraum von</span><input id="h_von" type="date" data-h="von" value="${esc(c.von)}"></label>
-      <label class="fld"><span>bis</span><input id="h_bis" type="date" data-h="bis" value="${esc(c.bis)}"></label>
+      <label class="fld"><span>Tag / Zeitraum von</span><input id="h_von" type="date" min="2020-01-01" max="2099-12-31" data-h="von" value="${esc(c.von)}"></label>
+      <label class="fld"><span>bis <span style="font-weight:400">(leer lassen bei nur einem Tag)</span></span><input id="h_bis" type="date" min="2020-01-01" max="2099-12-31" data-h="bis" value="${esc(c.bis)}"></label>
       ${cc}
       <label class="fld wide"><span>Anlass / Maßnahme</span><input id="h_anlass" data-h="anlass" value="${esc(c.anlass)}" placeholder="z. B. C-Trainer-Ausbildung Frankfurt, Modul 3"></label></div></section>
     <section class="card stack"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Positionen</h2><button class="btn primary" data-act="addItem">Position hinzufügen</button></div>
@@ -784,7 +811,7 @@ function aClaims(){
   ${list.map(c=>`<tr><td class="mono">${c.nr}</td><td>${fmtDate(c.sentAt)}</td><td>${esc(userName(c.userId))}<br><span class="muted" style="font-size:13px">${esc(funktionenText(c.snapshot.funktionen))}</span></td><td>${esc(c.fuer)}</td><td>${esc(c.anlass)}</td><td class="num">${eur(c.total)}</td>
     <td>${statusPill(c)}${c.paidAt?`<br><span class="muted" style="font-size:12.5px">${fmtDate(c.paidAt)}</span>`:''}<br>${mailState(c)}${c._mail&&c._mail.sentAt?'':`<br><button class="btn link" data-act="resend" data-id="${c.id}">Mail senden</button>`}</td>
     <td>${c.exportedAt?`<span class="pill paid">${fmtDate(c.exportedAt)}</span>`:'<span class="pill draft">offen</span>'}${c.changedAfterExport?'<br><span class="pill warn">nach Export geändert</span>':''}${c.checked?'<br><span class="muted" style="font-size:12.5px">Kontierung geprüft</span>':''}</td>
-    <td><div class="row"><button class="btn small" data-act="pdf" data-id="${c.id}">PDF</button><button class="btn small" data-act="adminEdit" data-id="${c.id}">Bearbeiten</button><button class="btn small" data-act="detail" data-id="${c.id}">Kontierung</button>${c.status==='versendet'?`<button class="btn small" data-act="paid" data-id="${c.id}">Als ausgezahlt markieren</button>`:`<button class="btn small" data-act="unpaid" data-id="${c.id}">Zurücksetzen</button>`}</div></td></tr>`).join('')}
+    <td><div class="row"><button class="btn small" data-act="pdf" data-id="${c.id}">PDF</button><button class="btn small" data-act="adminEdit" data-id="${c.id}">Bearbeiten</button><button class="btn small danger" data-act="delAsk" data-id="${c.id}">Löschen</button><button class="btn small" data-act="detail" data-id="${c.id}">Kontierung</button>${c.status==='versendet'?`<button class="btn small" data-act="paid" data-id="${c.id}">Als ausgezahlt markieren</button>`:`<button class="btn small" data-act="unpaid" data-id="${c.id}">Zurücksetzen</button>`}</div></td></tr>`).join('')}
   </tbody></table></div>`:`<div class="card empty">Keine Abrechnungen für diesen Filter.</div>`}`;
 }
 function aUsers(){const list=state.users.filter(u=>u.role!=='admin');
@@ -859,8 +886,8 @@ function aSonder(){const list=state.specials||[],e=ui.sEdit,x=e&&e!=='new'?sonde
     <label class="fld"><span>Bereich</span><select id="so_ber" name="bereich">${S_BEREICH.map(b=>`<option ${x&&x.bereich===b?'selected':''}>${b}</option>`).join('')}</select></label>
     <label class="fld"><span>Betrag in €</span><input id="so_bet" name="betrag" type="number" step="0.01" min="0" value="${x?x.betrag:''}" ${used?'disabled':''}>${used?'<small class="muted">Schon in eingereichten Abrechnungen verwendet. Für einen neuen Betrag bitte einen neuen Sondersatz anlegen.</small>':''}</label>
     <label class="fld"><span>Einheit</span><select id="so_ein" name="einheit" ${used?'disabled':''}>${S_EINHEIT.map(([k,l])=>`<option value="${k}" ${x&&x.einheit===k?'selected':''}>${l}</option>`).join('')}</select></label>
-    <label class="fld"><span>Gültig von</span><input id="so_von" name="von" type="date" value="${x?x.von:todayKey()}"></label>
-    <label class="fld"><span>Gültig bis (optional)</span><input id="so_bis" name="bis" type="date" value="${x?x.bis||'':''}"></label>
+    <label class="fld"><span>Gültig von</span><input id="so_von" name="von" type="date" min="2020-01-01" max="2099-12-31" value="${x?x.von:todayKey()}"></label>
+    <label class="fld"><span>Gültig bis (optional)</span><input id="so_bis" name="bis" type="date" min="2020-01-01" max="2099-12-31" value="${x?x.bis||'':''}"></label>
     <label class="fld wide"><span>Aufwandskonto</span><select id="so_konto" name="konto">${kontoOptions(x?x.konto:'','header')}</select></label>
     <label class="chk wide"><input type="checkbox" id="so_fahrt" name="fahrt" ${!x||x.fahrt?'checked':''}><span>Fahrtkosten können zusätzlich abgerechnet werden</span></label>
     <label class="fld wide"><span>Vereinbarung / Notiz</span><input id="so_notiz" name="notiz" value="${esc(x?x.notiz||'':'')}" placeholder="z. B. Absprache mit dem Ausrichter vom 12.09."></label></div>
@@ -884,16 +911,16 @@ function aEdit(){const c=edClaim();if(!c)return aClaims();const u=ownerOf(c),p=c
   const corrMail=`<div class="mail"><div class="mh"><b>An</b><span>${esc(p.email)}</span><b>Kopie</b><span>${esc(state.settings.recipient)}</span><b>Betreff</b><span>Korrigierte Abrechnung ${esc(c.nr)} – ${esc(p.nachname)}, ${esc(p.vorname)}</span></div>
     <div class="mb">Die Geschäftsstelle hat deine Abrechnung ${esc(c.nr)} geprüft und korrigiert.\n\nUrsprünglicher Betrag: ${eur(c.originalTotal??c.total)}\nNeuer Betrag: ${eur(c.total)}\n\nÄnderungen:\n${(c.log||[]).map(l=>l.what.map(w=>'• '+w).join('\n')+(l.reason?`\n  Grund: ${l.reason}`:'')).join('\n')}\n\nDie korrigierte Abrechnung ist angehängt.</div>
     <div class="att"><span>📎 Abrechnung_${esc(c.nr)}_korrigiert.pdf</span></div></div>`;
-  return`<div class="row" style="justify-content:space-between;margin-bottom:4px"><h1 style="margin:0">Abrechnung ${esc(c.nr)} korrigieren</h1><button class="btn" data-act="nav" data-r="a_claims">Zurück zur Liste</button></div>
+  return`<div class="row" style="justify-content:space-between;margin-bottom:4px"><h1 style="margin:0">Abrechnung ${esc(c.nr)} korrigieren</h1><div class="row"><button class="btn danger" data-act="delAsk" data-id="${c.id}">Abrechnung löschen</button><button class="btn" data-act="nav" data-r="a_claims">Zurück zur Liste</button></div></div>
   <p class="sub">${esc(p.nachname)}, ${esc(p.vorname)}${funktionenText(p.funktionen)?' ('+esc(funktionenText(p.funktionen))+')':''} · eingegangen am ${fmtDate(c.sentAt)} · ${statusPill(c)}</p>
   ${c.changedAfterExport?`<div class="msg warn" style="margin-bottom:14px">Diese Abrechnung war schon an DATEV übergeben. Die Differenz von ${eur(c.total-(c.totalAtExport??c.originalTotal??c.total))} muss in DATEV nachgebucht werden.</div>`:''}
   <div class="split"><div class="stack">
     <section class="card"><label class="fld"><span>Grund der Korrektur (wird bei jeder Änderung protokolliert)</span><input id="a_reason" value="${esc(ui.adminReason)}" placeholder="z. B. Kilometer laut Routenplaner angepasst"></label></section>
     <section class="card"><h2>Kopfdaten</h2><div class="grid">
       <label class="fld"><span>Abrechnung für</span><select id="ah_fuer" data-ah="fuer">${opts.map(o=>`<option ${c.fuer===o?'selected':''}>${o}</option>`).join('')}</select></label>
-      <label class="fld"><span>Zeitraum von</span><input id="ah_von" type="date" data-ah="von" value="${esc(c.von)}"></label>
-      <label class="fld"><span>bis</span><input id="ah_bis" type="date" data-ah="bis" value="${esc(c.bis)}"></label>
-      <label class="fld wide"><span>Aufwandskonto (Kontierung)</span><select id="ah_konto" data-ah="konto">${kontoOptions(c.konto,'header')}</select></label>
+      <label class="fld"><span>Tag / Zeitraum von</span><input id="ah_von" type="date" min="2020-01-01" max="2099-12-31" data-ah="von" value="${esc(c.von)}"></label>
+      <label class="fld"><span>bis <span style="font-weight:400">(optional)</span></span><input id="ah_bis" type="date" min="2020-01-01" max="2099-12-31" data-ah="bis" value="${esc(c.bis)}"></label>
+      <label class="fld wide"><span>Aufwandskonto (Kontierung)</span><select id="ah_konto" data-ah="konto">${kontoOptions(c.konto,'header','',u)}</select></label>
       <label class="fld wide"><span>Anlass / Maßnahme</span><input id="ah_anlass" data-ah="anlass" value="${esc(c.anlass)}"></label></div></section>
     <section class="card stack"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Positionen</h2><button class="btn" data-act="addItem">Position hinzufügen</button></div>
       <div class="tbl"><table><thead><tr><th>#</th><th>Datum</th><th>Position</th><th>Berechnung</th><th class="num">Betrag</th><th></th></tr></thead><tbody>${rows}</tbody>
@@ -913,8 +940,8 @@ function aDatev(){const d=dxState(),S=state.settings,rows=datevRows(),n=new Set(
   <div class="stack">
   ${state.claims.filter(c=>c.changedAfterExport).map(c=>`<div class="msg warn"><b>Abrechnung ${esc(c.nr)} wurde nach dem DATEV-Export korrigiert.</b> Differenz ${eur(c.total-(c.totalAtExport??c.originalTotal??c.total))} bitte in DATEV nachbuchen. <button class="btn link" data-act="adminEdit" data-id="${c.id}">Änderungen ansehen</button></div>`).join('')}
   <section class="card"><h2>Auswahl</h2><div class="grid">
-    <label class="fld"><span>Eingang von</span><input id="dx_von" type="date" data-dx="von" value="${d.von}"></label>
-    <label class="fld"><span>Eingang bis</span><input id="dx_bis" type="date" data-dx="bis" value="${d.bis}"></label>
+    <label class="fld"><span>Eingang von</span><input id="dx_von" type="date" min="2020-01-01" max="2099-12-31" data-dx="von" value="${d.von}"></label>
+    <label class="fld"><span>Eingang bis</span><input id="dx_bis" type="date" min="2020-01-01" max="2099-12-31" data-dx="bis" value="${d.bis}"></label>
     <label class="chk" style="align-self:end;padding-bottom:8px"><input type="checkbox" id="dx_new" data-dx="onlyNew" ${d.onlyNew?'checked':''}><span>Nur noch nicht exportierte Abrechnungen</span></label>
     <label class="chk" style="align-self:end;padding-bottom:8px"><input type="checkbox" id="dx_agg" data-dx="agg" ${d.agg?'checked':''}><span>Je Abrechnung und Konto zusammenfassen</span></label></div></section>
   <section class="card"><h2>DATEV-Stammdaten</h2><div class="grid">
@@ -956,6 +983,15 @@ function renderLayer(){
   if(ui.busy){L.innerHTML=`<div class="scrim" style="align-items:center"><div class="modal" role="status" style="width:min(420px,100%);text-align:center"><div class="spinner"></div><p style="margin:0">${esc(ui.busy)}</p></div></div>`;return}
   if(ui.pdf){L.innerHTML=`<div class="scrim" data-act="closeLayer" data-self="1"><div class="modal" style="width:min(1000px,100%)"><header><h2 style="margin:0;font-size:18px;overflow-wrap:anywhere">${esc(ui.pdf.name)}</h2><div class="row"><a class="btn small" href="${ui.pdf.url}" download="${esc(ui.pdf.name)}">Herunterladen</a><a class="btn small" href="${ui.pdf.url}" target="_blank" rel="noopener">In neuem Tab öffnen</a><button class="btn small" data-act="closeLayer">Schließen</button></div></header>
     <iframe src="${ui.pdf.url}" title="PDF-Vorschau" style="width:100%;height:76vh;border:1px solid var(--line);border-radius:6px;background:#fff"></iframe></div></div>`;return}
+  if(ui.del){const c=state.claims.find(x=>x.id===ui.del);if(!c){ui.del=null}else{const p=c.snapshot||{};
+    L.innerHTML=`<div class="scrim"><div class="modal" role="dialog" aria-modal="true" style="width:min(560px,100%)">
+      <header><h2 style="margin:0">Abrechnung ${esc(c.nr)} löschen</h2><button class="btn small" data-act="delCancel">Abbrechen</button></header>
+      <p style="margin:0">${esc(p.nachname||'')}, ${esc(p.vorname||'')} · ${esc(c.fuer)} · ${esc(c.anlass)} · ${eur(c.total)}</p>
+      <div class="msg err">Die Abrechnung, ihre Belege und PDFs werden endgültig gelöscht. Das lässt sich nicht rückgängig machen. Ein Protokolleintrag mit Nummer, Betrag und Grund bleibt erhalten.</div>
+      ${c.exportedAt?'<div class="msg warn">Diese Abrechnung wurde bereits an DATEV übergeben. Die Buchung muss dort storniert werden.</div>':''}
+      <label class="fld"><span>Grund der Löschung</span><input id="del_reason" placeholder="z. B. doppelt eingereicht (siehe ${esc(c.nr)})"></label>
+      <label class="chk"><input type="checkbox" id="del_notify" checked><span>Person und ${esc(state.settings.recipient)} per E-Mail über die Löschung informieren</span></label>
+      <div class="row" style="justify-content:flex-end"><button class="btn" data-act="delCancel">Abbrechen</button><button class="btn primary" data-act="delDo" data-id="${c.id}">Endgültig löschen</button></div></div></div>`;return}}
   if(ui.detail){L.innerHTML=`<div class="scrim"><div class="modal" role="dialog" aria-modal="true">${detailHTML(state.claims.find(c=>c.id===ui.detail))}</div></div>`;return}
   if(ui.editor){L.innerHTML=`<div class="scrim"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="edTitle">${editorHTML()}</div></div>`;return}
   L.innerHTML='';
@@ -991,7 +1027,7 @@ function editorHTML(){
   return`<header><h2 id="edTitle" style="margin:0">${ui.editor.isNew?'Position hinzufügen':'Position bearbeiten'}${adminMode()?' (Korrektur)':''}</h2><button class="btn small" data-act="closeLayer">Schließen</button></header>
   <label class="fld"><span>Art der Position</span><select id="ed_type" data-act-change="edType">${groups}</select></label>
   <div class="grid">${fields}</div>
-  <label class="fld"><span>Aufwandskonto für diese Position</span><select id="ed_konto" data-konto="1">${kontoOptions(it.konto||'','auto',autoKonto(it,ctx.claim,u))}</select></label>
+  <label class="fld"><span>Aufwandskonto für diese Position</span><select id="ed_konto" data-konto="1">${kontoOptions(it.konto||'','auto',autoKonto(it,ctx.claim,u),u)}</select></label>
   ${T.beleg!=='none'?`<div class="stack" style="gap:8px"><h3 style="margin:0">Belege ${T.beleg==='pflicht'?'<span class="pill err">Pflicht</span>':'<span class="pill draft">optional</span>'}</h3>
     <div class="rcpts">${it.receipts.map(r=>`<div class="rcpt"><span class="ic">${r.type==='application/pdf'?'PDF':'JPG'}</span><span title="${esc(r.name)}">${esc(r.name)}</span><span class="muted">${Math.max(1,Math.round(r.size/1024))} KB</span><button class="btn small danger" data-act="rmRcpt" data-id="${r.id}" aria-label="Beleg entfernen">×</button></div>`).join('')}</div>
     <label class="fld"><span>Foto oder PDF hochladen (je Datei höchstens 15 MB). Alle Belege werden hinten an die Abrechnung angehängt, sodass eine einzige PDF-Datei entsteht.</span><input id="ed_file" type="file" accept="image/*,application/pdf" multiple data-act-change="upload"></label></div>`:''}
@@ -1008,7 +1044,7 @@ function fieldHTML(f,d,ctx){
   const id='ed_'+f.k,v=d[f.k]??'',w=f.wide?' wide':'';
   if(f.t==='select'){const o=typeof f.o==='function'?f.o(ctx):f.o;return`<label class="fld${w}"><span>${f.l}</span><select id="${id}" data-f="${f.k}" data-rerender="1">${o.map(([k,l])=>`<option value="${esc(k)}" ${String(v)===String(k)?'selected':''}>${esc(l)}</option>`).join('')}</select></label>`}
   if(f.t==='checkbox')return`<label class="chk${w}" style="align-self:end;padding-bottom:8px"><input type="checkbox" id="${id}" data-f="${f.k}" ${v?'checked':''}><span>${f.l}</span></label>`;
-  const extra=f.t==='number'?` step="${f.step||'any'}" min="0" inputmode="decimal"`:'';
+  const extra=f.t==='number'?` step="${f.step||'any'}" min="0" inputmode="decimal"`:f.t==='date'?' min="2020-01-01" max="2099-12-31"':f.t==='datetime-local'?' min="2020-01-01T00:00" max="2099-12-31T23:59"':'';
   return`<label class="fld${w}"><span>${f.l}${f.opt?' <span style="font-weight:400">(optional)</span>':''}</span><input id="${id}" type="${f.t}" data-f="${f.k}" value="${esc(v)}"${extra}${f.ph?` placeholder="${esc(f.ph)}"`:''}></label>`;
 }
 function defaultsFor(type,keepDate){const T=TYPES[type],d={};
@@ -1064,7 +1100,7 @@ async function buildPdf(c){
   newPage(true);
   const left=[`${p.vorname||''} ${p.nachname||''}`,`${p.strasse||''} ${p.hausnr||''}`,`${p.plz||''} ${p.ort||''}`,p.telefon?`Tel. ${p.telefon}`:'',p.email||'',
     funktionenText(p.funktionen)?'Funktion: '+funktionenText(p.funktionen):'',p.lizenz?'Trainerlizenz: '+LIZENZEN[p.lizenz]:'',p.srlizenz?'SR-Lizenz: '+SR_LIZENZEN[p.srlizenz]:''].filter(x=>String(x).trim());
-  const right=[['ABRECHNUNG FÜR',c.fuer||'–'],['ANLASS / MASSNAHME',c.anlass||'–'],['ZEITRAUM',(fmtDate(c.von)||'–')+(c.bis&&c.bis!==c.von?' bis '+fmtDate(c.bis):'')],['AUFWANDSKONTO',kontoLabel(c.konto)||'–']];
+  const right=[['ABRECHNUNG FÜR',c.fuer||'–'],['ANLASS / MASSNAHME',c.anlass||'–'],[c.bis&&c.bis!==c.von?'ZEITRAUM':'DATUM',(fmtDate(c.von)||'–')+(c.bis&&c.bis!==c.von?' bis '+fmtDate(c.bis):'')],['AUFWANDSKONTO',kontoLabel(c.konto)||'–']];
   let yl=y;txt('ABSENDER/IN',M,yl-8,7,B,MUT);yl-=21;for(const l of left)for(const w of wrap(l,F,9,CW/2-14)){txt(w,M,yl,9);yl-=12}
   let yr=y;for(const [h,v] of right){txt(h,M+CW/2,yr-8,7,B,MUT);yr-=21;for(const w of wrap(v,F,9,CW/2)){txt(w,M+CW/2,yr,9);yr-=12}yr-=3}
   y=Math.min(yl,yr)-8;tableHeader();
@@ -1141,6 +1177,22 @@ const A={
       c.items=c.items.filter(i=>i!==old);recalc(c);logChange(c,[`Position ${n}: ${TYPES[old.type].label} gelöscht (${eur(old.amount)})`],before);save();render();toast('Position gelöscht und protokolliert.');return}
     const d=getDraft(true);d.items=d.items.filter(i=>i.id!==el.dataset.id);save();render()},
   adminEdit:el=>{ui.adminReason='';ui.corrMail=false;go('a_edit',{editId:el.dataset.id})},
+  delAsk:el=>{ui.del=el.dataset.id;renderLayer();setTimeout(()=>document.getElementById('del_reason')?.focus(),0)},
+  delCancel:()=>{ui.del=null;renderLayer()},
+  delDo:async el=>{const c=state.claims.find(x=>x.id===el.dataset.id);if(!c)return;
+    const reason=(document.getElementById('del_reason')?.value||'').trim(),notify=document.getElementById('del_notify')?.checked;
+    if(!reason){toast('Bitte den Grund der Löschung eintragen.');return}
+    busy('Abrechnung wird gelöscht …');
+    try{await flush();
+      if(notify){const{error}=await sb.functions.invoke(CFG.functionName||'send-claim',{body:{claimId:c.id,mode:'deleted',reason}});if(error)console.warn(error)}
+      const me_=me();
+      const{error:le}=await sb.from('claim_deletions').insert({claim_id:c.id,nr:c.nr,user_id:c.userId,total:c.total??null,reason,deleted_by:me_.id,deleted_by_name:`${me_.profile.vorname} ${me_.profile.nachname}`.trim(),snapshot:claimRow(c).data});if(le)throw le;
+      const paths=[...new Set([pdfPathOf(c),`${c.userId}/${c.id}/abrechnung.pdf`,...(c.log||[]).map((l,i)=>`${c.userId}/${c.id}/abrechnung_korrigiert_${i+1}.pdf`),...c.items.flatMap(it=>(it.receipts||[]).map(r=>r.path))].filter(Boolean))];
+      const{error:se}=await sb.storage.from(BUCKET).remove(paths);if(se)console.warn(se);
+      const{error:de}=await sb.from('claims').delete().eq('id',c.id);if(de)throw de;
+      state.claims=state.claims.filter(x=>x!==c);delete synced['c:'+c.id];ui.del=null;ui.busy=null;
+      go('a_claims');toast(`Abrechnung ${c.nr} wurde gelöscht.`)}
+    catch(e){console.error(e);unbusy();toast('Löschen fehlgeschlagen: '+errText(e))}},
   sendCorr:async()=>{const c=edClaim();busy('Korrigierte Abrechnung wird erstellt …');
     try{await flush();const path=`${c.userId}/${c.id}/abrechnung_korrigiert_${(c.log||[]).length}.pdf`;await uploadPdf(path,await buildPdf(c));
       c.pdfPath=path;await flush();busy('E-Mail wird verschickt …');const r=await sendMail(c,'correction');if(!r.ok)throw new Error(r.error);
@@ -1155,7 +1207,7 @@ const A={
     const d=getDraft(true),it=ui.editor.item;const ev=evalItem(it,editorCtx());if(ev.errors.length)return;
     const i=d.items.findIndex(x=>x.id===it.id);if(i>=0)d.items[i]=it;else d.items.push(it);
     d.items.sort((a,b)=>itemDate(a).localeCompare(itemDate(b)));
-    if(!d.von||itemDate(it)<d.von)d.von=itemDate(it);if(!d.bis||itemDate(it)>d.bis)d.bis=itemDate(it);
+    {const t=itemDate(it);if(/^20\d\d-/.test(t)){if(!d.von)d.von=t;else if(t<d.von){if(!d.bis)d.bis=d.von;d.von=t}else if(t>(d.bis||d.von))d.bis=t}}
     ui.editor=null;save();render();toast('Position gespeichert.')},
   rmRcpt:el=>{const it=ui.editor.item;it.receipts=it.receipts.filter(r=>r.id!==el.dataset.id);renderLayer()},
   submit:async()=>{const u=me(),c=getDraft(false);if(!c)return;const iss=claimIssues(c,u);if(iss.errors.length||!c.confirm)return;
@@ -1204,14 +1256,22 @@ const CH={
       catch(e){toast(`${f.name}: ${errText(e)}`)}}
     ui.busy=null;renderLayer()},
 };
-document.addEventListener('change',e=>{const el=e.target;
-  if(el.dataset.saktiv){const x=sonderOf(el.dataset.saktiv);x.aktiv=el.checked;save();toast(el.checked?'Sondersatz aktiviert.':'Sondersatz deaktiviert.');return}
-  if(el.dataset.ah){const c=edClaim(),k=el.dataset.ah,old=c[k]||'';if(String(old)===el.value)return;
+function commitAh(el){const c=edClaim(),k=el.dataset.ah,old=c[k]||'';if(String(old)===el.value)return;
+    if(el.type==='date'&&el.value&&!/^20\d\d-/.test(el.value)){toast('Bitte das Datum prüfen.');return}
     if(!needReason()){el.value=old;return}
     const before=c.total;c[k]=el.value;recalc(c);
-    const lbl={fuer:'Abrechnung für',anlass:'Anlass',von:'Zeitraum von',bis:'Zeitraum bis',konto:'Aufwandskonto'}[k];
+    const lbl={fuer:'Abrechnung für',anlass:'Anlass',von:'Tag / Zeitraum von',bis:'Zeitraum bis',konto:'Aufwandskonto'}[k];
     const fv=v=>k==='konto'?kontoLabel(v)||'–':(k==='von'||k==='bis')?fmtDate(v)||'–':(v||'–');
-    logChange(c,[`Kopfdaten: ${lbl}: ${fv(old)} → ${fv(el.value)}`],before);save();setTimeout(render,0);return}
+    logChange(c,[`Kopfdaten: ${lbl}: ${fv(old)} → ${fv(el.value)}`],before);save();setTimeout(render,0)}
+document.addEventListener('focusout',e=>{const el=e.target;if(!el||el.type!=='date')return;
+  if(el.dataset.ah)commitAh(el);
+  else if(el.dataset.h||el.dataset.dx)setTimeout(()=>{if(document.activeElement!==el)render()},0)});
+document.addEventListener('change',e=>{const el=e.target;
+  if(el.type==='date'&&el.dataset.h){getDraft(true)[el.dataset.h]=el.value;save();return}
+  if(el.type==='date'&&el.dataset.dx){dxState()[el.dataset.dx]=el.value;return}
+  if(el.type==='date'&&el.dataset.ah)return;
+  if(el.dataset.saktiv){const x=sonderOf(el.dataset.saktiv);x.aktiv=el.checked;save();toast(el.checked?'Sondersatz aktiviert.':'Sondersatz deaktiviert.');return}
+  if(el.dataset.ah){commitAh(el);return}
   if(el.dataset.konto&&ui.editor){ui.editor.item.konto=el.value;return}
   if(el.dataset.ukonto){const u=state.users.find(x=>x.id===el.dataset.ukonto);u.stdKonto=el.value;save();toast(`Standardkonto für ${u.profile.vorname} ${u.profile.nachname} gespeichert.`);return}
   if(el.dataset.ikonto){const c=state.claims.find(x=>x.id===ui.detail);const it=c.items.find(i=>i.id===el.dataset.ikonto);it.konto=el.value;it.kontoFinal=el.value;save();renderLayer();render();document.getElementById(el.id)?.focus();return}
@@ -1233,7 +1293,7 @@ document.addEventListener('input',e=>{const el=e.target;
   if(el.dataset.filter==='q'){ui.filter.q=el.value;clearTimeout(window._qt);window._qt=setTimeout(()=>{render();const q=document.getElementById('f_q');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}},350)}
   if(el.id==='p_iban'){const h=document.getElementById('ibanHint');const ok=ibanOk(el.value);h.textContent=el.value.trim()?(ok?'IBAN gültig':'IBAN ungültig, bitte prüfen'):'';h.style.color=el.value.trim()&&!ok?'var(--err)':'var(--ok)'}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ui.busy&&(ui.editor||ui.pdf||ui.detail)){ui.editor=null;ui.pdf=null;ui.detail=null;renderLayer()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ui.busy&&(ui.editor||ui.pdf||ui.detail||ui.del)){ui.editor=null;ui.pdf=null;ui.detail=null;ui.del=null;renderLayer()}});
 
 const FORMS={
   sonder:f=>{const E=f.elements,e=ui.sEdit,x=e!=='new'?sonderOf(e):null,used=x?sonderUsed(x.id):false;
