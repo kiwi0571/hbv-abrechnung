@@ -448,10 +448,9 @@ const TYPES={
    {k:'tourstopText',l:'Name des Tour Stops',t:'text',show:d=>d.tourstop==='__other'},
    {k:'art',l:'Qualifikationsturnier?',t:'select',o:()=>[['X3_TOUR',`Nein, normaler Tour Stop (${eur(R('X3_TOUR'))} je Stunde)`],['X3_QUAL',`Ja, Qualifier (${eur(R('X3_QUAL'))} je Stunde)`]]},
    {k:'von',l:'Einsatz vor Ort von',t:'time'},{k:'bis',l:'Einsatz vor Ort bis',t:'time'},
-   {k:'pause',l:'Pausen in Minuten',t:'number',step:'5',opt:true},
    ...FAHRT_FIELDS],
-   desc:d=>`${d.tourstop==='__other'?(d.tourstopText||'Tour Stop'):(d.tourstop||'')}, ${d.art==='X3_QUAL'?'Qualifier':'Tour Stop'}, ${d.von||'?'}–${d.bis||'?'} Uhr${num(d.pause)?`, ${fmtN(num(d.pause))} Min. Pause`:''}`,
-   calc(d,it){const errors=[],m=minutes(d.bis)-minutes(d.von)-num(d.pause),c=d.art||'X3_TOUR',s=R(c,d.date);
+   desc:d=>`${d.tourstop==='__other'?(d.tourstopText||'Tour Stop'):(d.tourstop||'')}, ${d.art==='X3_QUAL'?'Qualifier':'Tour Stop'}, ${d.von||'?'}–${d.bis||'?'} Uhr`,
+   calc(d,it){const errors=[],m=minutes(d.bis)-minutes(d.von),c=d.art||'X3_TOUR',s=R(c,d.date);
      if(d.von&&d.bis&&!(m>0))errors.push('Die Einsatzzeit muss größer als null sein (Ende nach Beginn).');
      const h=m>0?Math.round(m/15)/4:0,f=srFahrt(d,it);errors.push(...f.errors);
      return{amount:h*s+f.amount,detail:`${fmtN(h)} Std. × ${eur(s)} + ${f.detail}`,errors}}},
