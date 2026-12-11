@@ -584,7 +584,7 @@ const PROFILE_DEFAULT={vorname:'',nachname:'',strasse:'',hausnr:'',plz:'',ort:''
 let state={users:[],claims:[],rates:RATE_SEED.map(r=>({...r})),accounts:KONTEN_SEED.map(k=>({...k})),specials:[],settings:{...DEFAULT_SETTINGS},session:{userId:null,route:'login'}};
 let ui={busy:null,del:null,sEdit:null,editor:null,pdf:null,detail:null,dx:null,confirmDiscard:false,rateEdit:null,filter:{status:'',fuer:'',q:''},regMsg:null,okMsg:null,sendResult:null};
 const errText=e=>(e&&(e.message||e.error_description||e.msg))||String(e);
-const siteUrl=()=>CFG.siteUrl||(location.origin+location.pathname);
+const siteUrl=()=>CFG.siteUrl||(location.origin+location.pathname.replace(/[^/]*$/,''));
 function toUser(r){return{id:r.id,email:r.email||'',role:r.role||'user',blocked:!!r.blocked,stdKonto:r.std_konto||'',verified:true,createdAt:(r.created_at||'').slice(0,10),profile:{...PROFILE_DEFAULT,...(r.data||{})}}}
 function userRow(u){return{std_konto:u.stdKonto||'',blocked:!!u.blocked,data:u.profile}}
 function toClaim(r){return{...(r.data||{}),items:(r.data&&r.data.items)||[],id:r.id,userId:r.user_id,nr:r.nr||'',status:r.status,_mail:{sentAt:r.mail_sent_at,error:r.mail_error}}}

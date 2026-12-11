@@ -8,6 +8,7 @@ window.HBV_CONFIG = {
   supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFudXF0dmJ6dGRraGp4cW9uaGNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MTczNzgsImV4cCI6MjExMjM5MzM3OH0.0NVeL16fjPoHlPId5gqulq6pVm6Rh8zeisMPCp2_oXE',
   /* Name der Supabase-Funktion, die die Abrechnungen per E-Mail verschickt */
   functionName: 'send-claim',
-  /* Adresse, unter der die Seite erreichbar ist. Leer lassen = aktuelle Adresse verwenden. */
-  siteUrl: 'https://kiwi0571.github.io/hbv-abrechnung/'
+  /* Adresse für Bestätigungs- und Passwortlinks. Leer = die Adresse, unter der die Seite gerade aufgerufen wird
+     (funktioniert unter abrechnung.hbv-basketball.de und unter der GitHub-Adresse). */
+  siteUrl: ''
 };

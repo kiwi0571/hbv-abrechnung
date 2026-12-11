@@ -12,7 +12,9 @@ Für ein neues Projekt: beide Dateien aus `supabase/migrations/` nacheinander im
 
 1. **Authentication → Sign In / Providers → Email**: „Confirm email“ einschalten.
 2. **Authentication → URL Configuration**:
-   - Site URL: die Adresse der Seite, `https://kiwi0571.github.io/hbv-abrechnung/` (bei eigener Domain später anpassen, auch in `app/config.js` unter `siteUrl`)
+   - Site URL: `https://abrechnung.hbv-basketball.de/`
+   - Redirect URLs: `https://abrechnung.hbv-basketball.de/` und für die Übergangszeit `https://kiwi0571.github.io/hbv-abrechnung/`
+   - `app/config.js` braucht dafür keine Änderung: Die Seite verwendet für alle Links die Adresse, unter der sie aufgerufen wird.
    - Redirect URLs: dieselbe Adresse eintragen
 3. **Authentication → Emails → SMTP Settings** („Enable custom SMTP“). Ohne eigenes SMTP verschickt Supabase Bestätigungsmails nur an Mitglieder des Supabase-Teams.
    - Sender email: `rechnungen@hbv-basketball.de`
@@ -57,7 +59,11 @@ Jede eingereichte Abrechnung geht dann als **eine** PDF-Datei (Abrechnung und al
 1. Repository `hbv-abrechnung` auf GitHub anlegen und diesen Ordner hochladen (Zweig `main`).
 2. **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 3. Jeder Push auf `main` veröffentlicht den Ordner `app/` automatisch (Workflow `.github/workflows/pages.yml`). Alle früheren Stände bleiben in der Commit-Historie.
-4. Optional eigene Adresse, z. B. `abrechnung.hbv-basketball.de`: unter Settings → Pages → Custom domain eintragen und beim Domain-Anbieter einen CNAME auf `<github-name>.github.io` setzen. Danach die Adresse in Supabase (Schritt 2.2) anpassen.
+4. Eigene Adresse `abrechnung.hbv-basketball.de`:
+   1. Beim Domain-Anbieter von hbv-basketball.de (Nameserver cloudpit) einen DNS-Eintrag anlegen: Typ `CNAME`, Name `abrechnung`, Ziel `kiwi0571.github.io`. Einen vorhandenen A-Eintrag für `abrechnung` dafür entfernen.
+   2. Im Repository unter Settings → Pages → Custom domain `abrechnung.hbv-basketball.de` eintragen, speichern und nach erfolgreicher DNS-Prüfung „Enforce HTTPS“ anhaken.
+   3. In Supabase die Adresse wie in Schritt 2.2 eintragen.
+   Die alte Adresse `kiwi0571.github.io/hbv-abrechnung/` leitet danach automatisch auf die neue weiter.
 
 ## 6. Auf der Homepage einbinden
 
