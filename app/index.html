@@ -375,6 +375,13 @@ const TYPES={
      return{amount:num(d.betrag)-abz,detail:`${eur(num(d.betrag))}`+(abz?` − ${fmtN(n)} × ${eur(R('UEB_F',d.date))} Frühstück`:''),errors:n<1?['Mindestens eine Nacht angeben.']:[]}}},
  parken:{label:'Parken',group:'reise',beleg:'pflicht',fields:[{k:'date',l:'Datum',t:'date'},{k:'ort',l:'Ort',t:'text'},{k:'betrag',l:'Betrag in €',t:'number',step:'0.01'}],
    desc:d=>d.ort||'',calc(d){return{amount:num(d.betrag),detail:'laut Beleg'}}},
+ tanken:{label:'Tanken',group:'reise',beleg:'pflicht',fields:[
+   {k:'date',l:'Datum',t:'date'},{k:'tankstelle',l:'Tankstelle / Ort',t:'text',ph:'z. B. Aral, Gießen'},
+   {k:'fahrzeug',l:'Fahrzeug',t:'select',o:[['dienst','Dienst- oder Leasingfahrzeug des HBV'],['miet','Mietwagen für die Maßnahme'],['sonst','anderes Fahrzeug']]},
+   {k:'kennzeichen',l:'Kennzeichen',t:'text',opt:true,ph:'z. B. GI-HB 123'},
+   {k:'liter',l:'Liter',t:'number',step:'0.01',opt:true},{k:'betrag',l:'Betrag in €',t:'number',step:'0.01'}],
+   desc:d=>`${d.tankstelle||''}${d.kennzeichen?', '+d.kennzeichen:''}${num(d.liter)?`, ${fmtN(num(d.liter))} l`:''}`,
+   calc(d){return{amount:num(d.betrag),detail:'laut Tankbeleg',warnings:d.fahrzeug==='sonst'?['Für Fahrten mit dem eigenen PKW gilt die Kilometerpauschale. Tankkosten nur abrechnen, wenn das mit der Geschäftsstelle vereinbart ist.']:[]}}},
  auslage:{label:'Auslagen (Verpflegung, Material, Porto …)',group:'reise',beleg:'pflicht',fields:[
    {k:'date',l:'Datum',t:'date'},{k:'art',l:'Art',t:'select',o:['Verpflegung','Unterkunft (Gruppe)','Hallenmiete','Material','Porto','Telefon/Internet','Eintritt / Gebühren','Sonstiges'].map(x=>[x,x])},
    {k:'beschreibung',l:'Beschreibung',t:'text',wide:true},{k:'betrag',l:'Betrag in €',t:'number',step:'0.01'}],
@@ -729,6 +736,7 @@ function claimIssues(c,u){
   if(c.bis&&c.von&&c.bis<c.von)errors.push('Das Ende des Zeitraums liegt vor dem Beginn.');
   if(!c.konto)errors.push('Aufwandskonto (Kontierung) fehlt.');
   if(!c.items.length)errors.push('Es gibt noch keine Position.');
+  if(c.items.some(i=>i.type==='tanken')&&c.items.some(i=>i.type==='pkw'||((i.type==='sr5'||i.type==='sr3'||i.type==='sonder')&&['pkw','pkw2'].includes(i.data.anreise))))warnings.push('Die Abrechnung enthält Tankkosten und Kilometergeld. Bitte prüfen, dass dieselbe Fahrt nicht doppelt abgerechnet wird.');
   if(c.items.some(i=>i.type==='sr5'||i.type==='sr3')&&c.items.some(i=>i.type==='tagegeld'))warnings.push('Für Schiedsrichtereinsätze werden keine Tagegelder gezahlt (§ 21 Abs. 1 SRO).');
   c.items.forEach((it,i)=>{const ev=evalItem(it,ctxFor(c,u,it.id));ev.errors.forEach(e=>errors.push(`Position ${i+1}: ${e}`));ev.warnings.forEach(w=>warnings.push(`Position ${i+1}: ${w}`))});
   return{errors,warnings};
