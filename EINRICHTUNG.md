@@ -59,11 +59,12 @@ Jede eingereichte Abrechnung geht dann als **eine** PDF-Datei (Abrechnung und al
 1. Repository `hbv-abrechnung` auf GitHub anlegen und diesen Ordner hochladen (Zweig `main`).
 2. **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 3. Jeder Push auf `main` veröffentlicht den Ordner `app/` automatisch (Workflow `.github/workflows/pages.yml`). Alle früheren Stände bleiben in der Commit-Historie.
-4. Eigene Adresse `abrechnung.hbv-basketball.de`:
-   1. Beim Domain-Anbieter von hbv-basketball.de (Nameserver cloudpit) einen DNS-Eintrag anlegen: Typ `CNAME`, Name `abrechnung`, Ziel `kiwi0571.github.io`. Einen vorhandenen A-Eintrag für `abrechnung` dafür entfernen.
-   2. Im Repository unter Settings → Pages → Custom domain `abrechnung.hbv-basketball.de` eintragen, speichern und nach erfolgreicher DNS-Prüfung „Enforce HTTPS“ anhaken.
-   3. In Supabase die Adresse wie in Schritt 2.2 eintragen.
-   Die alte Adresse `kiwi0571.github.io/hbv-abrechnung/` leitet danach automatisch auf die neue weiter.
+4. Eigene Adresse `abrechnung.hbv-basketball.de` (eingerichtet seit 14.12.2026):
+   - Die Subdomain liegt auf dem Homepage-Server (Plesk, betreut von MyByte Media) mit eigenem Let's-Encrypt-Zertifikat.
+   - Plesk holt das Repository über seine Git-Funktion. Auf GitHub ist unter Settings → Webhooks der Plesk-Webhook eingetragen (nur Push-Ereignis). Jeder Push auf `main` aktualisiert die Seite dort nach wenigen Sekunden.
+   - Das Hauptverzeichnis der Subdomain zeigt auf den Ordner `app/`. Konzept, Mockup, Datenbankskripte und Notizen sind dort nicht abrufbar.
+   - In Supabase ist die Adresse wie in Schritt 2.2 eingetragen.
+   - Die GitHub-Adresse `kiwi0571.github.io/hbv-abrechnung/` läuft parallel weiter und zeigt denselben Stand.
 
 ## 6. Auf der Homepage einbinden
 
