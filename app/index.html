@@ -71,6 +71,13 @@ input,select,textarea{font:inherit;color:var(--fg);background:var(--field);borde
 input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
 input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--accent);margin:2px 0 0}
 .chk{display:flex;gap:9px;align-items:flex-start;cursor:pointer}
+.erkl{display:flex;flex-direction:column;gap:8px}
+.erkl>b{font-size:14px}
+.erkl-i{display:flex;gap:9px;align-items:flex-start;border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--field)}
+.erkl-i.ok{border-color:var(--accent)}
+.erkl-i details{flex:1;min-width:0}
+.erkl-i summary{cursor:pointer;font-weight:600;line-height:1.35}
+.erkl-i details p{margin:6px 0 0;font-size:13px;line-height:1.45;color:var(--muted)}
 .btn{font:inherit;font-weight:600;cursor:pointer;border-radius:6px;padding:8px 14px;border:1px solid var(--line);background:var(--surface);color:var(--fg);white-space:nowrap}
 .btn:hover{border-color:var(--muted)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
@@ -638,6 +645,16 @@ async function sendMail(c,mode){
   if(error){let msg=errText(error);try{const j=await error.context.json();if(j&&j.error)msg=j.error}catch(e){}c._mail={sentAt:null,error:msg};return{ok:false,error:msg}}
   c._mail={sentAt:new Date().toISOString(),error:null};return{ok:true,...(data||{})}}
 async function uploadPdf(path,bytes){const up=await sb.storage.from(BUCKET).upload(path,new Blob([bytes],{type:'application/pdf'}),{upsert:true,contentType:'application/pdf'});if(up.error)throw up.error}
+const ERKL=[
+ {k:'wahr',t:'Wahrheitsgemäße Abrechnung',x:'Ich versichere, dass alle Angaben in dieser Abrechnung vollständig und richtig sind. Das gilt insbesondere für Datum, Art und Umfang der Tätigkeit, die Stundenzahl sowie die Fahrt- und Auslagenkosten. Ich versichere außerdem, dass ich die abgerechneten Leistungen selbst erbracht habe. Mir ist bekannt, dass falsche oder unvollständige Angaben dazu führen können, dass das Honorar zurückgefordert wird, und dass sie strafrechtliche Folgen haben können. Beträge, die ich zu Unrecht erhalten habe, zahle ich an den Hessischen Basketball Verband e.V. zurück.'},
+ {k:'steuer',t:'Steuerliche Eigenverantwortung',x:'Ich bin darauf hingewiesen worden, dass der Hessische Basketball Verband e.V. das Honorar ohne Abzug von Steuern auszahlt und dass ich selbst für die Versteuerung verantwortlich bin. Meine steuerlichen Pflichten kenne ich, insbesondere die Pflicht, die Einnahmen in meiner Einkommensteuererklärung anzugeben. Mir ist bewusst, dass ein Verstoß gegen diese Pflichten steuerstrafrechtliche oder bußgeldrechtliche Folgen haben kann (§§ 370, 378 Abgabenordnung).'},
+ {k:'kontroll',t:'Kontrollmitteilungen',x:'Mir ist bekannt, dass bei einer Prüfung des Hessischen Basketball Verbands e.V. Kontrollmitteilungen über die an mich gezahlten Honorare an mein Finanzamt gehen können (§ 194 Abs. 3 AO).'}];
+const erklOk=c=>ERKL.every(e=>c.erkl&&c.erkl[e.k]);
+function erklHTML(c){ui.erklOpen=ui.erklOpen||{};
+  return`<div class="erkl"><b>Erklärungen <span class="muted" style="font-weight:400">(alle drei anhaken)</span></b>
+  ${ERKL.map((e,i)=>`<div class="erkl-i${c.erkl&&c.erkl[e.k]?' ok':''}"><input type="checkbox" id="erkl_${e.k}" data-erkl="${e.k}" aria-label="${esc(e.t)} bestätigen" ${c.erkl&&c.erkl[e.k]?'checked':''}>
+    <details data-erkl-open="${e.k}" ${ui.erklOpen[e.k]?'open':''}><summary>${i+1}. ${esc(e.t)}</summary><p>${esc(e.x)}</p></details></div>`).join('')}
+  <p class="muted" style="font-size:13px;margin:0">Auf eine Überschrift klicken, um den ganzen Text zu lesen. Die Haken ersetzen deine Unterschrift.</p></div>`}
 function finalize(c,u){
   c.snapshot={...u.profile,funktionen:[...(u.profile.funktionen||[])],email:u.email};c.confirmedAt=c.confirmedAt||c.sentAt;
   let t=0;for(const it of c.items){const ev=evalItem(it,ctxFor(c,u,it.id));it.kontoFinal=itemKonto(it,c,u);it.amount=ev.amount;it.detail=ev.detail;t+=ev.amount}c.total=r2(t);
@@ -768,9 +785,9 @@ function newView(u){
       ${total<0?`<div class="msg info">Die Eigenbeteiligungen sind höher als die Ausgaben. Den Betrag bitte an den HBV überweisen, Verwendungszweck: Abrechnungsnummer.</div>`:''}
       ${iss.errors.length?`<div class="msg err"><b>Vor dem Absenden zu klären</b><ul>${iss.errors.map(e=>`<li>${esc(e)}</li>`).join('')}</ul></div>`:`<div class="msg ok">Alles vollständig.</div>`}
       ${iss.warnings.length?`<div class="msg warn"><b>Hinweise</b><ul>${iss.warnings.map(e=>`<li>${esc(e)}</li>`).join('')}</ul></div>`:''}
-      <label class="chk"><input type="checkbox" id="h_confirm" data-act-change="confirm" ${c.confirm?'checked':''}><span>Ich versichere die Richtigkeit und Vollständigkeit meiner Angaben. Der Haken ersetzt meine Unterschrift.</span></label>
+      ${erklHTML(c)}
       <button class="btn" data-act="pdf" data-id="${c.id}">PDF-Vorschau</button>
-      <button class="btn primary" data-act="submit" ${iss.errors.length||!c.confirm?'disabled':''}>Verbindlich absenden</button>
+      <button class="btn primary" data-act="submit" ${iss.errors.length||!erklOk(c)?'disabled':''}>Verbindlich absenden</button>
       <p class="muted" style="font-size:13px;margin:0">Geht als PDF mit allen Belegen an ${esc(state.settings.recipient)}, mit Kopie an ${esc(u.email)}.</p>
       <button class="btn small danger" data-act="discard">${ui.confirmDiscard?'Wirklich verwerfen?':'Entwurf verwerfen'}</button></aside></div>`;
 }
@@ -1128,9 +1145,16 @@ async function buildPdf(c){
   const bank=total<0?['ÜBERWEISUNG AN DEN HBV',[eur(Math.abs(total)),state.settings.hbvBank||'Bankverbindung des HBV','Verwendungszweck: Abrechnung '+nr]]
     :['BANKVERBINDUNG FÜR DIE AUSZAHLUNG',[p.kontoinhaber||'',ibanFmt(p.iban||''),p.bic?'BIC '+p.bic:''].filter(Boolean)];
   yl=y;txt(bank[0],M,yl,7,B,MUT);yl-=13;for(const l of bank[1])for(const w of wrap(l,F,9,CW/2-14)){txt(w,M,yl,9);yl-=12}
-  yr=y;txt('ERKLÄRUNG',M+CW/2,yr,7,B,MUT);yr-=13;for(const w of wrap(`${draft&&!c.confirm?'[ ]':'[x]'} Ich versichere die Richtigkeit und Vollständigkeit meiner Angaben.`,F,9,CW/2)){txt(w,M+CW/2,yr,9);yr-=12}
-  txt(draft?(c.confirm?'bestätigt (Entwurf)':'noch nicht bestätigt'):'bestätigt am '+fmtDT(c.confirmedAt||c.sentAt),M+CW/2,yr,9,F,MUT);yr-=12;
+  const erkTxt=draft?ERKL.map(e=>({titel:e.t,text:e.x,ok:!!(c.erkl&&c.erkl[e.k])})):c.erklaerungen?c.erklaerungen.map(e=>({...e,ok:true})):null;
+  const erkAll=erkTxt?erkTxt.every(e=>e.ok):!!c.confirm;
+  yr=y;txt(erkTxt?'ERKLÄRUNGEN':'ERKLÄRUNG',M+CW/2,yr,7,B,MUT);yr-=13;
+  if(erkTxt)for(const [i,e] of erkTxt.entries()){txt(`${e.ok?'[x]':'[ ]'} ${i+1}. ${e.titel}`,M+CW/2,yr,9);yr-=12}
+  else for(const w of wrap('[x] Ich versichere die Richtigkeit und Vollständigkeit meiner Angaben.',F,9,CW/2)){txt(w,M+CW/2,yr,9);yr-=12}
+  for(const w of wrap(draft?(erkAll?'abgegeben (Entwurf)':'noch nicht vollständig abgegeben'):'abgegeben am '+fmtDT(c.confirmedAt||c.sentAt)+', ersetzt die Unterschrift',F,9,CW/2)){txt(w,M+CW/2,yr,9,F,MUT);yr-=12}
   y=Math.min(yl,yr)-12;
+  if(erkTxt){need(40,false);txt('WORTLAUT DER ERKLÄRUNGEN',M,y,7,B,MUT);y-=13;
+    for(const [i,e] of erkTxt.entries()){const ls=wrap(e.text,F,8.5,CW);need(14+ls.length*10.5,false);txt(`${i+1}. ${e.titel}`,M,y,8.5,B);y-=11;for(const w of ls){txt(w,M,y,8.5,F,MUT);y-=10.5}y-=5}
+    y-=6}
   const ks=Object.entries(kontoSums(items));need(26+ks.length*12,false);txt('KONTIERUNG',M,y,7,B,MUT);y-=13;
   for(const [k,v] of ks){txt(fmtKonto(k),M,y,9);for(const w of wrap(kontoName(k),F,9,CW-160).slice(0,1))txt(w,M+60,y,9);rtxt(eur(v),W-M,y,9);y-=12}
   if(corr){y-=8;need(30,false);for(const w of wrap(`KORREKTUREN DER GESCHÄFTSSTELLE · EINGEREICHT ${eur(Math.abs(c.originalTotal??total))}, KORRIGIERT ${eur(Math.abs(total))}`,B,7,CW)){txt(w,M,y,7,B,MUT);y-=10}y-=3;
@@ -1219,10 +1243,10 @@ const A={
     {const t=itemDate(it);if(/^20\d\d-/.test(t)){if(!d.von)d.von=t;else if(t<d.von){if(!d.bis)d.bis=d.von;d.von=t}else if(t>(d.bis||d.von))d.bis=t}}
     ui.editor=null;save();render();toast('Position gespeichert.')},
   rmRcpt:el=>{const it=ui.editor.item;it.receipts=it.receipts.filter(r=>r.id!==el.dataset.id);renderLayer()},
-  submit:async()=>{const u=me(),c=getDraft(false);if(!c)return;const iss=claimIssues(c,u);if(iss.errors.length||!c.confirm)return;
+  submit:async()=>{const u=me(),c=getDraft(false);if(!c)return;const iss=claimIssues(c,u);if(iss.errors.length||!erklOk(c))return;
     busy('Abrechnung wird eingereicht …');
     try{await flush();
-      const backup=JSON.stringify(c);finalize(c,u);c.sentAt=new Date().toISOString();c.confirmedAt=c.sentAt;c.status='versendet';
+      const backup=JSON.stringify(c);finalize(c,u);c.sentAt=new Date().toISOString();c.confirmedAt=c.sentAt;c.confirm=true;c.erklaerungen=ERKL.map(e=>({titel:e.t,text:e.x}));c.status='versendet';
       const{data,error}=await sb.from('claims').update(claimRow(c)).eq('id',c.id).select().single();
       if(error){Object.assign(c,JSON.parse(backup));throw error}
       c.nr=data.nr;synced['c:'+c.id]=JSON.stringify(claimRow(c));
@@ -1272,6 +1296,7 @@ function commitAh(el){const c=edClaim(),k=el.dataset.ah,old=c[k]||'';if(String(o
     const lbl={fuer:'Abrechnung für',anlass:'Anlass',von:'Tag / Zeitraum von',bis:'Zeitraum bis',konto:'Aufwandskonto'}[k];
     const fv=v=>k==='konto'?kontoLabel(v)||'–':(k==='von'||k==='bis')?fmtDate(v)||'–':(v||'–');
     logChange(c,[`Kopfdaten: ${lbl}: ${fv(old)} → ${fv(el.value)}`],before);save();setTimeout(render,0)}
+document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.erklOpen){ui.erklOpen=ui.erklOpen||{};ui.erklOpen[d.dataset.erklOpen]=d.open}},true);
 document.addEventListener('focusout',e=>{const el=e.target;if(!el||el.type!=='date')return;
   if(el.dataset.ah)commitAh(el);
   else if(el.dataset.h||el.dataset.dx)setTimeout(()=>{if(document.activeElement!==el)render()},0)});
@@ -1287,6 +1312,7 @@ document.addEventListener('change',e=>{const el=e.target;
   if(el.dataset.kaktiv){const a=state.accounts.find(x=>x.nr===el.dataset.kaktiv);a.aktiv=el.checked;save();return}
   if(el.dataset.dx){dxState()[el.dataset.dx]=el.type==='checkbox'?el.checked:el.value;render();return}
   if(el.dataset.set){state.settings[el.dataset.set]=el.value.trim();save();setTimeout(render,0);return}
+  if(el.dataset.erkl){const c=getDraft(true);c.erkl={...(c.erkl||{}),[el.dataset.erkl]:el.checked};c.confirm=erklOk(c);save();render();document.getElementById(el.id)?.focus();return}
   if(el.dataset.actChange&&CH[el.dataset.actChange])return CH[el.dataset.actChange](el);
   if(el.dataset.f&&ui.editor){ui.editor.item.data[el.dataset.f]=el.type==='checkbox'?el.checked:el.value;
     if(el.dataset.rerender){renderLayer();document.getElementById(el.id)?.focus()}else document.getElementById('calcbox').innerHTML=calcHTML();return}
