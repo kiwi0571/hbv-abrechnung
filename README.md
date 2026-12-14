@@ -6,7 +6,7 @@ Webbasiertes Abrechnungstool des Hessischen Basketball Verbands. Haupt- und ehre
 
 | Ordner | Inhalt |
 |---|---|
-| `app/` | Die Webseite (eine HTML-Datei, Logo, `config.js`). Wird über GitHub Pages veröffentlicht. |
+| `app/` | Die Webseite (eine HTML-Datei, Logo, `config.js`). Veröffentlicht unter https://abrechnung.hbv-basketball.de (Homepage-Server, automatisch per Webhook bei jedem Push). Die GitHub-Pages-Adresse leitet dorthin um. |
 | `supabase/migrations/` | Datenbank-Skript: Tabellen, Zugriffsregeln, Belegspeicher |
 | `supabase/functions/send-claim/` | Supabase-Funktion für den E-Mail-Versand per SMTP |
 | `bauplan/` | Bauplan und Entscheidungen |

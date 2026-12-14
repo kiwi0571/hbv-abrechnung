@@ -9,6 +9,6 @@ window.HBV_CONFIG = {
   /* Name der Supabase-Funktion, die die Abrechnungen per E-Mail verschickt */
   functionName: 'send-claim',
   /* Adresse für Bestätigungs- und Passwortlinks. Leer = die Adresse, unter der die Seite gerade aufgerufen wird
-     (funktioniert unter abrechnung.hbv-basketball.de und unter der GitHub-Adresse). */
+     (abrechnung.hbv-basketball.de; die alte GitHub-Adresse leitet automatisch dorthin um). */
   siteUrl: ''
 };

@@ -64,7 +64,7 @@ Jede eingereichte Abrechnung geht dann als **eine** PDF-Datei (Abrechnung und al
    - Plesk holt das Repository über seine Git-Funktion. Auf GitHub ist unter Settings → Webhooks der Plesk-Webhook eingetragen (nur Push-Ereignis). Jeder Push auf `main` aktualisiert die Seite dort nach wenigen Sekunden.
    - Das Hauptverzeichnis der Subdomain zeigt auf den Ordner `app/`. Konzept, Mockup, Datenbankskripte und Notizen sind dort nicht abrufbar.
    - In Supabase ist die Adresse wie in Schritt 2.2 eingetragen.
-   - Die GitHub-Adresse `kiwi0571.github.io/hbv-abrechnung/` läuft parallel weiter und zeigt denselben Stand.
+   - Die GitHub-Adresse `kiwi0571.github.io/hbv-abrechnung/` wird weiter mitveröffentlicht, leitet aber automatisch auf `abrechnung.hbv-basketball.de` um (Skript im Kopf von `index.html` und `anleitung.html`). Pfad und Anmelde-Token aus älteren Bestätigungsmails bleiben dabei erhalten.
 
 ## 6. Auf der Homepage einbinden
 
