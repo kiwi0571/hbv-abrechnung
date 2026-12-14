@@ -495,6 +495,31 @@ const TYPES={
 };
 function names(s){return String(s||'').split(',').map(x=>x.trim()).filter(Boolean)}
 
+/* ---------- eigene Abrechnungssätze (in der Verwaltung unter „Sätze“ angelegt) ---------- */
+const PAUSCHAL_EINHEITEN=['pauschal','Pauschale','Einsatz (pauschal)'];
+const isPauschal=u=>PAUSCHAL_EINHEITEN.some(x=>x.toLowerCase()===String(u||'').trim().toLowerCase());
+function groupForArea(a){a=String(a||'').trim();
+  if(/^Reisekosten/i.test(a))return 'reise';if(/^Schiedsrichter/i.test(a))return 'sr';if(/^Pauschalen/i.test(a))return 'pauschale';
+  if(/^[A-F] · /.test(a)||/^Honorar/i.test(a))return 'honorar';
+  const k='x:'+a;if(!GROUPS[k])GROUPS[k]=a;return k}
+function customCodes(){return [...new Set(state.rates.filter(r=>r.custom).map(r=>r.code))]}
+function firstValid(code){return state.rates.filter(r=>r.code===code).map(r=>r.validFrom).sort()[0]||''}
+function syncCustomTypes(){
+  for(const k of Object.keys(TYPES))if(k.startsWith('x_'))delete TYPES[k];
+  for(const code of customCodes()){const r=rateRow(code),pa=isPauschal(r.unit),key='x_'+code;
+    TYPES[key]={label:r.label,group:groupForArea(r.area),beleg:'optional',custom:code,fields:[
+      {k:'date',l:'Datum',t:'date'},
+      ...(pa?[]:[{k:'menge',l:`Anzahl (${r.unit||'Einheiten'})${r.max?` · höchstens ${fmtN(r.max)}`:''}`,t:'number',step:'0.25'}]),
+      {k:'beschreibung',l:'Maßnahme / Einsatz',t:'text',opt:true,wide:true}],
+      desc:d=>d.beschreibung||'',
+      calc(d){const rr=rateRow(code,d.date),s=rr.value,errors=[],fv=firstValid(code);
+        if(d.date&&fv&&d.date<fv)errors.push(`Dieser Satz gilt erst ab ${fmtDate(fv)}.`);
+        if(isPauschal(rr.unit))return{amount:s,detail:`Pauschale ${eur(s)}`,errors};
+        const m=num(d.menge);if(m<0)errors.push('Die Anzahl darf nicht negativ sein.');
+        if(rr.max&&m>rr.max)errors.push(`Höchstens ${fmtN(rr.max)} ${rr.unit||'Einheiten'} je Position.`);
+        return{amount:m*s,detail:`${fmtN(m)} ${rr.unit||''} × ${eur(s)}`.replace(/\s+×/,' ×'),errors}}}}
+}
+
 function tagegeld(d){
   if(!d.start||!d.ende)return{amount:0,detail:''};
   const s=new Date(d.start),e=new Date(d.ende);
@@ -573,6 +598,7 @@ function autoKonto(it,claim,user){const d=it.data,bi=BEZIRKE.indexOf((claim.fuer
     case 'honF':return d.campart||'63041';
     case 'eigen':return kaderOf(d.kader)[3];
     case 'sr3':return '68505';
+    default:if(TYPES[it.type]&&TYPES[it.type].custom){const r=rateRow(TYPES[it.type].custom,d.date);if(r.konto)return r.konto;break}
     case 'sonder':{const x=sonderOf(d.satz);return (x&&x.konto)||claim.konto||''}
     case 'sr5':{const K=sr5Of(d.klasse);const e=K[0]==='POKAL'?'senior':K[3];if(e==='jugend')return '68501';if(e==='senior')return '68503';const b=bi||BEZIRKE.indexOf(user.profile.bezirk||'')+1;return b?'6652'+b:'63000'}
     case 'staffel':{if(ligaOf(d.liga)[2]==='ueber')return d.bereich==='Jugend'?'68501':'68503';const b=bi||BEZIRKE.indexOf(user.profile.bezirk||'')+1;return b?'6652'+b:'63000'}
@@ -673,7 +699,7 @@ function getDraft(create){const u=me();let d=state.claims.find(c=>c.userId===u.i
 let tt;function toast(m){const t=document.getElementById('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3800)}
 
 /* ---------- render ---------- */
-function render(){
+function render(){syncCustomTypes();
   const aid=document.activeElement&&document.activeElement.id;
   const u=me(),r=state.session.route;
   let body='';
@@ -850,12 +876,25 @@ function aUsers(){const list=state.users.filter(u=>u.role!=='admin');
   </tbody></table></div>`}
 function aRates(){
   const codes=[...new Set(state.rates.map(r=>r.code))];const areas={};codes.forEach(c=>{const r=rateRow(c);(areas[r.area]=areas[r.area]||[]).push(c)});
-  return`<h1>Sätze</h1><p class="sub">Ein neuer Satz gilt ab dem eingetragenen Datum. Ältere Positionen rechnen weiter mit dem Satz, der an ihrem Datum galt.</p>
+  const areaList=[...new Set(state.rates.map(r=>r.area))],units=[...new Set(['km','Tag','UE','Stunde','Spiel','Monat','Mannschaft','Camp','Nacht','pauschal',...state.rates.map(r=>r.unit).filter(Boolean)])];
+  const form=ui.rateNew?`<form data-form="rateNew" class="card stack"><h2 style="margin:0">Neuer Abrechnungssatz</h2>
+    <p class="muted" style="margin:0">Der Satz erscheint danach bei allen Abrechnenden unter „Art der Position“ im gewählten Bereich und wird mitgerechnet: Anzahl × Satz. Bei „pauschal“ zählt der Satz einmal je Position. Bereich und „Je“ kannst du aus der Liste wählen oder neu eintippen.</p><div class="grid">
+    <label class="fld"><span>Bereich</span><input id="rn_area" name="area" list="rn_areas" placeholder="z. B. Reisekosten" autocomplete="off"><datalist id="rn_areas">${areaList.map(a=>`<option value="${esc(a)}">`).join('')}</datalist></label>
+    <label class="fld"><span>Bezeichnung</span><input id="rn_label" name="label" placeholder="z. B. Kampfgericht"></label>
+    <label class="fld"><span>Aktueller Satz in €</span><input id="rn_value" name="value" type="number" step="0.01" min="0"></label>
+    <label class="fld"><span>Je</span><input id="rn_unit" name="unit" list="rn_units" placeholder="z. B. Spiel" autocomplete="off"><datalist id="rn_units">${units.map(a=>`<option value="${esc(a)}">`).join('')}</datalist></label>
+    <label class="fld"><span>Höchstmenge je Position (optional)</span><input id="rn_max" name="max" type="number" step="0.25" min="0"></label>
+    <label class="fld"><span>Gültig ab</span><input id="rn_from" name="from" type="date" min="2020-01-01" max="2099-12-31" value="${todayKey()}"></label>
+    <label class="fld wide"><span>Aufwandskonto (optional, sonst das Konto aus dem Kopf der Abrechnung)</span><select id="rn_konto" name="konto">${kontoOptions('','header')}</select></label></div>
+    <div class="row"><button class="btn primary">Satz anlegen</button><button type="button" class="btn" data-act="rateNewCancel">Abbrechen</button></div></form>`:'';
+  return`<div class="row" style="justify-content:space-between;margin-bottom:4px"><h1 style="margin:0">Sätze</h1>${ui.rateNew?'':'<button class="btn primary" data-act="rateNew">Neuer Abrechnungssatz</button>'}</div>
+  <p class="sub">Ein neuer Satz gilt ab dem eingetragenen Datum. Ältere Positionen rechnen weiter mit dem Satz, der an ihrem Datum galt. Mit „Neuer Abrechnungssatz“ legst du eine zusätzliche Positionsart an.</p>
+  ${form}
   <div class="tbl"><table><thead><tr><th>Bereich</th><th>Bezeichnung</th><th class="num">Aktueller Satz</th><th>je</th><th>Höchstmenge</th><th>Gültig ab</th><th></th></tr></thead><tbody>
   ${Object.entries(areas).map(([a,cs])=>cs.map((c,i)=>{const r=rateRow(c),hist=state.rates.filter(x=>x.code===c).sort((x,y)=>y.validFrom.localeCompare(x.validFrom));
     const future=hist.filter(x=>x.validFrom>todayKey());
-    return`<tr><td>${i===0?`<b>${esc(a)}</b>`:''}</td><td>${esc(r.label)}${future.length?`<br><span class="pill warn">ab ${fmtDate(future[future.length-1].validFrom)}: ${eur(future[future.length-1].value)}</span>`:''}${hist.length>1?`<br><span class="muted" style="font-size:12.5px">${hist.length} Versionen</span>`:''}</td>
-      <td class="num">${eur(r.value)}</td><td>${esc(r.unit)}</td><td>${r.max??'–'}</td><td>${fmtDate(r.validFrom)}</td>
+    return`<tr><td>${i===0?`<b>${esc(a)}</b>`:''}</td><td>${esc(r.label)}${r.custom?' <span class="pill draft">eigener Satz</span>':''}${future.length?`<br><span class="pill warn">ab ${fmtDate(future[future.length-1].validFrom)}: ${eur(future[future.length-1].value)}</span>`:''}${hist.length>1?`<br><span class="muted" style="font-size:12.5px">${hist.length} Versionen</span>`:''}</td>
+      <td class="num">${eur(r.value)}</td><td>${esc(r.unit)}</td><td>${r.max!=null&&r.max!==''?fmtN(r.max):'–'}</td><td>${fmtDate(r.validFrom)}</td>
       <td>${ui.rateEdit===c?`<form data-form="rate" data-code="${c}" class="row"><input id="rv_${c}" name="value" type="number" step="0.01" min="0" style="width:90px" value="${r.value}" aria-label="Neuer Satz"><input id="rd_${c}" name="from" type="date" style="width:150px" value="${todayKey()}" aria-label="Gültig ab"><button class="btn small primary">Speichern</button><button type="button" class="btn small" data-act="rateCancel">Abbrechen</button></form>`
         :`<button class="btn small" data-act="rateEdit" data-code="${c}">Neuer Satz</button>`}</td></tr>`}).join('')).join('')}
   </tbody></table></div>`}
@@ -1004,7 +1043,7 @@ function aSettings(){const s=state.settings;
   <div class="row"><button class="btn primary">Speichern</button></div></form>`}
 
 /* ----- layers: editor + pdf ----- */
-function renderLayer(){
+function renderLayer(){syncCustomTypes();
   const L=document.getElementById('layer');
   if(ui.busy){L.innerHTML=`<div class="scrim" style="align-items:center"><div class="modal" role="status" style="width:min(420px,100%);text-align:center"><div class="spinner"></div><p style="margin:0">${esc(ui.busy)}</p></div></div>`;return}
   if(ui.pdf){L.innerHTML=`<div class="scrim" data-act="closeLayer" data-self="1"><div class="modal" style="width:min(1000px,100%)"><header><h2 style="margin:0;font-size:18px;overflow-wrap:anywhere">${esc(ui.pdf.name)}</h2><div class="row"><a class="btn small" href="${ui.pdf.url}" download="${esc(ui.pdf.name)}">Herunterladen</a><a class="btn small" href="${ui.pdf.url}" target="_blank" rel="noopener">In neuem Tab öffnen</a><button class="btn small" data-act="closeLayer">Schließen</button></div></header>
@@ -1258,6 +1297,8 @@ const A={
   unpaid:el=>{const c=state.claims.find(x=>x.id===el.dataset.id);c.status='versendet';delete c.paidAt;save();render()},
   rateEdit:el=>{ui.rateEdit=el.dataset.code;render()},
   rateCancel:()=>{ui.rateEdit=null;render()},
+  rateNew:()=>{ui.rateNew=true;ui.rateEdit=null;render();document.getElementById('rn_area')?.focus()},
+  rateNewCancel:()=>{ui.rateNew=false;render()},
   sNew:()=>{ui.sEdit='new';render()},
   sEdit:el=>{ui.sEdit=el.dataset.id;render();window.scrollTo(0,0)},
   sCancel:()=>{ui.sEdit=null;render()},
@@ -1366,6 +1407,16 @@ const FORMS={
     save();render();const m=profileMissing(u);toast(m.length?'Gespeichert. Noch offen: '+m.join(', '):'Profil gespeichert.')},
   rate:f=>{const c=f.dataset.code,v=num(f.elements['value'].value),from=f.elements['from'].value;if(!from)return;const base=rateRow(c);
     state.rates=state.rates.filter(r=>!(r.code===c&&r.validFrom===from));state.rates.push({...base,id:uid(),value:v,validFrom:from});ui.rateEdit=null;save();render();toast(`Neuer Satz für „${base.label}“ ab ${fmtDate(from)}.`)},
+  rateNew:f=>{const g=n=>f.elements[n].value.trim(),area=g('area'),label=g('label'),unit=g('unit'),from=g('from'),konto=f.elements['konto'].value,vs=g('value'),ms=g('max');
+    if(!area){toast('Bitte einen Bereich angeben.');return}if(!label){toast('Bitte eine Bezeichnung angeben.');return}
+    if(vs===''||!(num(vs)>=0)){toast('Bitte den Satz in € angeben.');return}if(!unit){toast('Bitte angeben, je was der Satz gilt (z. B. Spiel, Stunde, pauschal).');return}
+    if(!/^20\d\d-\d\d-\d\d$/.test(from)){toast('Bitte das Datum „Gültig ab“ prüfen.');return}
+    if(ms!==''&&!(num(ms)>0)){toast('Die Höchstmenge muss größer als null sein oder leer bleiben.');return}
+    const codes=[...new Set(state.rates.map(r=>r.code))];
+    if(codes.some(c=>{const r=rateRow(c);return r.area.toLowerCase()===area.toLowerCase()&&r.label.toLowerCase()===label.toLowerCase()})){toast('Diesen Satz gibt es in diesem Bereich schon. Für einen neuen Betrag bitte „Neuer Satz“ in seiner Zeile nutzen.');return}
+    const code='U_'+uid().slice(0,8).toUpperCase();
+    state.rates.push({id:uid(),code,area,label,value:num(vs),unit,ref:'',max:ms===''?null:num(ms),validFrom:from,custom:true,konto:konto||''});
+    ui.rateNew=false;save();render();toast(`Satz „${label}“ angelegt. Er erscheint ab sofort unter „Art der Position“.`)},
   konto:f=>{const nr=f.elements['nr'].value.trim(),name=f.elements['kname'].value.trim(),gruppe=f.elements['gruppe'].value;
     if(!/^\d{5}$/.test(nr)){toast('Die Kontonummer muss fünfstellig sein, z. B. 63036.');return}
     if(state.accounts.some(a=>a.nr===nr)){toast('Dieses Konto gibt es schon.');return}
