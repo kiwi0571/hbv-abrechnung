@@ -503,17 +503,19 @@ function groupForArea(a){a=String(a||'').trim();
   if(/^[A-F] · /.test(a)||/^Honorar/i.test(a))return 'honorar';
   const k='x:'+a;if(!GROUPS[k])GROUPS[k]=a;return k}
 function customCodes(){return [...new Set(state.rates.filter(r=>r.custom).map(r=>r.code))]}
+function rateOffSince(code){const x=state.rates.find(r=>r.code===code&&r.aus);return x?x.aus:''}
 function firstValid(code){return state.rates.filter(r=>r.code===code).map(r=>r.validFrom).sort()[0]||''}
 function syncCustomTypes(){
   for(const k of Object.keys(TYPES))if(k.startsWith('x_'))delete TYPES[k];
   for(const code of customCodes()){const r=rateRow(code),pa=isPauschal(r.unit),key='x_'+code;
-    TYPES[key]={label:r.label,group:groupForArea(r.area),beleg:'optional',custom:code,fields:[
+    TYPES[key]={label:r.label,group:groupForArea(r.area),beleg:'optional',custom:code,avail:()=>!rateOffSince(code),fields:[
       {k:'date',l:'Datum',t:'date'},
       ...(pa?[]:[{k:'menge',l:`Anzahl (${r.unit||'Einheiten'})${r.max?` · höchstens ${fmtN(r.max)}`:''}`,t:'number',step:'0.25'}]),
       {k:'beschreibung',l:'Maßnahme / Einsatz',t:'text',opt:true,wide:true}],
       desc:d=>d.beschreibung||'',
       calc(d){const rr=rateRow(code,d.date),s=rr.value,errors=[],fv=firstValid(code);
         if(d.date&&fv&&d.date<fv)errors.push(`Dieser Satz gilt erst ab ${fmtDate(fv)}.`);
+        {const off=rateOffSince(code);if(off&&d.date&&d.date>=off)errors.push(`Dieser Satz ist seit ${fmtDate(off)} abgeschaltet und gilt nur noch für Tätigkeiten vor diesem Tag.`)}
         if(isPauschal(rr.unit))return{amount:s,detail:`Pauschale ${eur(s)}`,errors};
         const m=num(d.menge);if(m<0)errors.push('Die Anzahl darf nicht negativ sein.');
         if(rr.max&&m>rr.max)errors.push(`Höchstens ${fmtN(rr.max)} ${rr.unit||'Einheiten'} je Position.`);
@@ -888,15 +890,16 @@ function aRates(){
     <label class="fld wide"><span>Aufwandskonto (optional, sonst das Konto aus dem Kopf der Abrechnung)</span><select id="rn_konto" name="konto">${kontoOptions('','header')}</select></label></div>
     <div class="row"><button class="btn primary">Satz anlegen</button><button type="button" class="btn" data-act="rateNewCancel">Abbrechen</button></div></form>`:'';
   return`<div class="row" style="justify-content:space-between;margin-bottom:4px"><h1 style="margin:0">Sätze</h1>${ui.rateNew?'':'<button class="btn primary" data-act="rateNew">Neuer Abrechnungssatz</button>'}</div>
-  <p class="sub">Ein neuer Satz gilt ab dem eingetragenen Datum. Ältere Positionen rechnen weiter mit dem Satz, der an ihrem Datum galt. Mit „Neuer Abrechnungssatz“ legst du eine zusätzliche Positionsart an.</p>
+  <p class="sub">Ein neuer Satz gilt ab dem eingetragenen Datum. Ältere Positionen rechnen weiter mit dem Satz, der an ihrem Datum galt. Mit „Neuer Abrechnungssatz“ legst du eine zusätzliche Positionsart an. Eigene Sätze lassen sich abschalten: Sie werden dann nicht mehr angeboten, schon abgerechnete Positionen bleiben erhalten.</p>
   ${form}
   <div class="tbl"><table><thead><tr><th>Bereich</th><th>Bezeichnung</th><th class="num">Aktueller Satz</th><th>je</th><th>Höchstmenge</th><th>Gültig ab</th><th></th></tr></thead><tbody>
   ${Object.entries(areas).map(([a,cs])=>cs.map((c,i)=>{const r=rateRow(c),hist=state.rates.filter(x=>x.code===c).sort((x,y)=>y.validFrom.localeCompare(x.validFrom));
     const future=hist.filter(x=>x.validFrom>todayKey());
-    return`<tr><td>${i===0?`<b>${esc(a)}</b>`:''}</td><td>${esc(r.label)}${r.custom?' <span class="pill draft">eigener Satz</span>':''}${future.length?`<br><span class="pill warn">ab ${fmtDate(future[future.length-1].validFrom)}: ${eur(future[future.length-1].value)}</span>`:''}${hist.length>1?`<br><span class="muted" style="font-size:12.5px">${hist.length} Versionen</span>`:''}</td>
+    const off=r.custom?rateOffSince(c):'';
+    return`<tr${off?' style="color:var(--muted)"':''}><td>${i===0?`<b>${esc(a)}</b>`:''}</td><td>${esc(r.label)}${r.custom?' <span class="pill draft">eigener Satz</span>':''}${off?`<br><span class="pill warn">abgeschaltet seit ${fmtDate(off)}</span>`:''}${future.length?`<br><span class="pill warn">ab ${fmtDate(future[future.length-1].validFrom)}: ${eur(future[future.length-1].value)}</span>`:''}${hist.length>1?`<br><span class="muted" style="font-size:12.5px">${hist.length} Versionen</span>`:''}</td>
       <td class="num">${eur(r.value)}</td><td>${esc(r.unit)}</td><td>${r.max!=null&&r.max!==''?fmtN(r.max):'–'}</td><td>${fmtDate(r.validFrom)}</td>
       <td>${ui.rateEdit===c?`<form data-form="rate" data-code="${c}" class="row"><input id="rv_${c}" name="value" type="number" step="0.01" min="0" style="width:90px" value="${r.value}" aria-label="Neuer Satz"><input id="rd_${c}" name="from" type="date" style="width:150px" value="${todayKey()}" aria-label="Gültig ab"><button class="btn small primary">Speichern</button><button type="button" class="btn small" data-act="rateCancel">Abbrechen</button></form>`
-        :`<button class="btn small" data-act="rateEdit" data-code="${c}">Neuer Satz</button>`}</td></tr>`}).join('')).join('')}
+        :`<div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn small" data-act="rateEdit" data-code="${c}">Neuer Satz</button>${r.custom?(off?`<button class="btn small" data-act="rateOn" data-code="${c}">Wieder anbieten</button>`:`<button class="btn small danger" data-act="rateOff" data-code="${c}">Abschalten</button>`):''}</div>`}</td></tr>`}).join('')).join('')}
   </tbody></table></div>`}
 function aKonten(){
   return`<h1>Kontenplan</h1><p class="sub">Aufwandskonten aus dem Kontennachweis zum Jahresabschluss 2025 (vorläufig). Nur aktive Konten erscheinen in den Auswahllisten. Kontonummern sind fünfstellig: „6303 1“ wird als 63031 exportiert.</p>
@@ -1299,6 +1302,8 @@ const A={
   rateCancel:()=>{ui.rateEdit=null;render()},
   rateNew:()=>{ui.rateNew=true;ui.rateEdit=null;render();document.getElementById('rn_area')?.focus()},
   rateNewCancel:()=>{ui.rateNew=false;render()},
+  rateOff:el=>{const c=el.dataset.code,d=todayKey(),lbl=rateRow(c).label;state.rates.forEach(r=>{if(r.code===c)r.aus=d});save();render();toast(`„${lbl}“ ist abgeschaltet und wird nicht mehr angeboten. Positionen vor dem ${fmtDate(d)} bleiben gültig.`)},
+  rateOn:el=>{const c=el.dataset.code,lbl=rateRow(c).label;state.rates.forEach(r=>{if(r.code===c)delete r.aus});save();render();toast(`„${lbl}“ wird wieder angeboten.`)},
   sNew:()=>{ui.sEdit='new';render()},
   sEdit:el=>{ui.sEdit=el.dataset.id;render();window.scrollTo(0,0)},
   sCancel:()=>{ui.sEdit=null;render()},
