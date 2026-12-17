@@ -69,3 +69,24 @@ Jede eingereichte Abrechnung geht dann als **eine** PDF-Datei (Abrechnung und al
 ## 6. Auf der Homepage einbinden
 
 Einfachste Variante: auf hbv-basketball.de einen Menüpunkt oder Button „Abrechnung“ mit Link auf die Seitenadresse anlegen. Die Abrechnenden bekommen denselben Link per E-Mail.
+
+## 7. Prüfungsebene (ab Dezember 2026)
+
+Die Geschäftsstelle kann einzelne Abrechnungen zur sachlichen Prüfung an eine Prüfperson weiterleiten, zum Beispiel an die SR-Ausbildung. Die Prüfperson sieht nur diese Abrechnungen mit ihren Belegen, setzt den Haken „Sachlich richtig“ und gibt sie frei oder beanstandet sie mit Begründung. Danach steht die Abrechnung in der Liste der Geschäftsstelle als „geprüft“ oder „beanstandet“. Die abrechnende Person sieht davon nichts, ihr Status bleibt „versendet“.
+
+Einmalig einrichten, in dieser Reihenfolge:
+
+1. **Datenbank:** `supabase/migrations/20261217000000_pruefungsebene.sql` im **SQL Editor** ausführen. Das Skript legt die Tabelle `claim_reviews` an und erweitert die Zugriffsregeln. Vorhandene Daten bleiben unverändert, und das Skript kann gefahrlos mehrfach laufen.
+2. **Mailfunktion:** `send-claim` neu deployen (`supabase functions deploy send-claim`). Sie verschickt jetzt auch „Bitte prüfen“ an die Prüfperson und das Ergebnis an das Rechnungspostfach. Optional legt das Secret `SITE_URL` die Adresse für den Link in der Prüfungsmail fest. Standard ist `https://abrechnung.hbv-basketball.de/`.
+3. **Webseite:** Der Push auf `main` veröffentlicht die neue Seite. Läuft die Seite schon, bevor Schritt 1 erledigt ist, funktioniert alles wie bisher, und der Dialog „Zur Prüfung“ weist auf das fehlende Skript hin.
+4. **Prüfpersonen eintragen:** im Backend unter **Einstellungen → Prüfpersonen** Name, Funktion und E-Mail-Adresse eintragen und speichern.
+5. **Prüfpersonen informieren:** Sie registrieren sich im Portal mit **genau der eingetragenen E-Mail-Adresse**, falls sie noch kein Konto haben. Daran erkennt das Portal sie. Eine Bankverbindung müssen sie dafür nicht hinterlegen.
+
+So funktioniert es im Alltag:
+
+- **Weiterleiten:** In der Abrechnungsliste auf „Zur Prüfung“ klicken, eine Prüfperson wählen, optional einen Hinweis eintragen und auf „Weiterleiten und benachrichtigen“ klicken. Die Prüfperson bekommt eine E-Mail ohne Anhang mit einem Link zum Portal.
+- **Zurückholen oder umleiten:** „Prüfung verwalten“ → „Prüfung zurückholen“. Danach kann die Abrechnung an eine andere Person gehen. Eine Erinnerungsmail lässt sich dort ebenfalls senden.
+- **Ergebnis:** Nach der Freigabe bekommt das Rechnungspostfach eine Mail „Geprüft: Abrechnung …“ mit der PDF samt Prüfvermerk. Bei einer Beanstandung kommt die Mail „Beanstandet: Abrechnung …“ mit der Begründung und ohne Anhang.
+- **Prüfvermerk:** Nur Abrechnungen, die weitergeleitet wurden, tragen einen Prüfvermerk, und zwar in der PDF, die die Geschäftsstelle im Portal öffnet, und in der Mail an das Rechnungspostfach. PDFs, die an die abrechnende Person gehen (Eingangsbestätigung, korrigierte Abrechnung), enthalten keinen Prüfvermerk.
+- **Auszahlen:** Ist eine Prüfung noch offen oder wurde die Abrechnung beanstandet, verlangt „Als ausgezahlt markieren“ einen zweiten Klick.
+- **Rechte:** Prüfpersonen können keine Beträge ändern. In ihrer PDF-Vorschau ist die IBAN gekürzt. Die Regeln dafür stehen in der Datenbank, nicht nur auf der Webseite.

@@ -69,7 +69,7 @@ p{margin:0 0 10px;max-width:70ch}
 .fld.wide,.chk.wide{grid-column:1/-1}
 input,select,textarea{font:inherit;color:var(--fg);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-width:0}
 input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
-input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--accent);margin:2px 0 0}
+input[type=checkbox],input[type=radio]{width:18px;height:18px;flex:none;accent-color:var(--accent);margin:2px 0 0}
 .chk{display:flex;gap:9px;align-items:flex-start;cursor:pointer}
 .erkl{display:flex;flex-direction:column;gap:8px}
 .erkl>b{font-size:14px}
@@ -618,8 +618,8 @@ const START_HASH=location.hash||'';
 const sb=(window.supabase&&CFG.supabaseUrl&&CFG.supabaseAnonKey)?window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
 const DEFAULT_SETTINGS={recipient:'rechnungen@hbv-basketball.de',hbvBank:'',tourstops:[],gegenkonto:'33100',berater:'',mandant:'',skl:5};
 const PROFILE_DEFAULT={vorname:'',nachname:'',strasse:'',hausnr:'',plz:'',ort:'',telefon:'',kontoinhaber:'',iban:'',bic:'',bezirk:'',funktionen:[],lizenz:'',srlizenz:''};
-let state={users:[],claims:[],rates:RATE_SEED.map(r=>({...r})),accounts:KONTEN_SEED.map(k=>({...k})),specials:[],settings:{...DEFAULT_SETTINGS},session:{userId:null,route:'login'}};
-let ui={busy:null,del:null,sEdit:null,editor:null,pdf:null,detail:null,dx:null,confirmDiscard:false,rateEdit:null,filter:{status:'',fuer:'',q:''},regMsg:null,okMsg:null,sendResult:null};
+let state={users:[],claims:[],reviews:[],reviewsReady:false,pruefer:[],rates:RATE_SEED.map(r=>({...r})),accounts:KONTEN_SEED.map(k=>({...k})),specials:[],settings:{...DEFAULT_SETTINGS},session:{userId:null,route:'login'}};
+let ui={busy:null,del:null,fwd:null,rev:null,paidConfirm:null,sEdit:null,editor:null,pdf:null,detail:null,dx:null,confirmDiscard:false,rateEdit:null,filter:{status:'',fuer:'',q:''},regMsg:null,okMsg:null,sendResult:null};
 const errText=e=>(e&&(e.message||e.error_description||e.msg))||String(e);
 const siteUrl=()=>CFG.siteUrl||(location.origin+location.pathname.replace(/[^/]*$/,''));
 function toUser(r){return{id:r.id,email:r.email||'',role:r.role||'user',blocked:!!r.blocked,stdKonto:r.std_konto||'',verified:true,createdAt:(r.created_at||'').slice(0,10),profile:{...PROFILE_DEFAULT,...(r.data||{})}}}
@@ -638,7 +638,7 @@ async function syncNow(){clearTimeout(syncTimer);if(!sb||!state.session.userId)r
     for(const c of state.claims){if(c.userId!==u.id&&u.role!=='admin')continue;const row=claimRow(c),k='c:'+c.id,j=JSON.stringify(row);if(synced[k]===j)continue;
       const{error}=await sb.from('claims').upsert(row);if(error)throw error;synced[k]=j}
     for(const k of Object.keys(synced)){if(k.startsWith('c:')&&!ids.has(k.slice(2))){const{error}=await sb.from('claims').delete().eq('id',k.slice(2));if(error)throw error;delete synced[k]}}
-    if(u.role==='admin')for(const key of['rates','accounts','specials','settings']){const j=JSON.stringify(state[key]);if(synced['cfg:'+key]===j)continue;
+    if(u.role==='admin')for(const key of['rates','accounts','specials','settings',...(state.reviewsReady?['pruefer']:[])]){const j=JSON.stringify(state[key]);if(synced['cfg:'+key]===j)continue;
       const{error}=await sb.from('app_config').upsert({key,value:state[key]});if(error)throw error;synced['cfg:'+key]=j}
   }catch(e){console.error(e);toast('Speichern fehlgeschlagen: '+errText(e))}
   finally{syncBusy=false;if(syncAgain){syncAgain=false;syncNow()}}}
@@ -652,7 +652,10 @@ async function loadAll(){
   const cfg={};for(const r of cf.data)cfg[r.key]=r.value;
   state.rates=cfg.rates||RATE_SEED.map(r=>({...r}));state.accounts=cfg.accounts||KONTEN_SEED.map(k=>({...k}));
   state.specials=cfg.specials||[];state.settings={...DEFAULT_SETTINGS,...(cfg.settings||{})};
-  markSynced();for(const key of['rates','accounts','specials','settings'])if(cfg[key])synced['cfg:'+key]=JSON.stringify(state[key]);
+  state.pruefer=cfg.pruefer||[];/* nur für die Geschäftsstelle lesbar */
+  const rv=await sb.from('claim_reviews').select('*').order('requested_at');
+  state.reviews=rv.error?[]:rv.data;state.reviewsReady=!rv.error;if(rv.error)console.warn('Prüfungen nicht geladen:',rv.error);
+  markSynced();for(const key of['rates','accounts','specials','settings','pruefer'])if(cfg[key])synced['cfg:'+key]=JSON.stringify(state[key]);
   state.session.userId=session.user.id;
   const u=me();
   if(!u){await sb.auth.signOut();state.session.userId=null;ui.regMsg='Zu diesem Konto gibt es kein Profil. Bitte wende dich an die Geschäftsstelle.';return false}
@@ -661,7 +664,7 @@ async function loadAll(){
 async function afterLogin(){busy('Daten werden geladen …');
   try{const ok=await loadAll();ui.busy=null;if(!ok){go('login');return}
     const u=me();if(u.role==='admin')save();
-    go(u.role==='admin'?'a_claims':(profileMissing(u).length?'profile':'list'))}
+    go(u.role==='admin'?'a_claims':openReviews().length?'pruefen':(profileMissing(u).length?'profile':'list'))}
   catch(e){ui.busy=null;state.session.userId=null;ui.regMsg='Laden fehlgeschlagen: '+errText(e);go('login')}}
 function busy(msg){ui.busy=msg;renderLayer()}
 function unbusy(){ui.busy=null;renderLayer()}
@@ -672,6 +675,10 @@ async function sendMail(c,mode){
   const{data,error}=await sb.functions.invoke(CFG.functionName||'send-claim',{body:{claimId:c.id,mode}});
   if(error){let msg=errText(error);try{const j=await error.context.json();if(j&&j.error)msg=j.error}catch(e){}c._mail={sentAt:null,error:msg};return{ok:false,error:msg}}
   c._mail={sentAt:new Date().toISOString(),error:null};return{ok:true,...(data||{})}}
+async function revNotify(r){const{data,error}=await sb.functions.invoke(CFG.functionName||'send-claim',{body:{reviewId:r.id,mode:'review_request'}});
+  if(error){let msg=errText(error);try{const j=await error.context.json();if(j&&j.error)msg=j.error}catch(e){}r.notify_error=msg;return{ok:false,error:msg}}
+  r.notified_at=new Date().toISOString();r.notify_error=null;return{ok:true,...(data||{})}}
+const revErr=e=>{const t=errText(e);return /claim_reviews_one_open/.test(t)?'Diese Abrechnung liegt schon bei einer Prüfperson. Bitte die Seite neu laden.':t};
 async function uploadPdf(path,bytes){const up=await sb.storage.from(BUCKET).upload(path,new Blob([bytes],{type:'application/pdf'}),{upsert:true,contentType:'application/pdf'});if(up.error)throw up.error}
 const ERKL=[
  {k:'wahr',t:'Wahrheitsgemäße Abrechnung',x:'Ich versichere, dass alle Angaben in dieser Abrechnung vollständig und richtig sind. Das gilt insbesondere für Datum, Art und Umfang der Tätigkeit, die Stundenzahl sowie die Fahrt- und Auslagenkosten. Ich versichere außerdem, dass ich die abgerechneten Leistungen selbst erbracht habe. Mir ist bekannt, dass falsche oder unvollständige Angaben dazu führen können, dass das Honorar zurückgefordert wird, und dass sie strafrechtliche Folgen haben können. Beträge, die ich zu Unrecht erhalten habe, zahle ich an den Hessischen Basketball Verband e.V. zurück.'},
@@ -689,6 +696,22 @@ function finalize(c,u){
 }
 /* ---------- session ---------- */
 const me=()=>state.users.find(u=>u.id===state.session.userId);
+/* ---------- Prüfungsebene ---------- */
+const lc=s=>String(s||'').trim().toLowerCase();
+const RV_STATUS={offen:'in Prüfung',freigegeben:'geprüft',beanstandet:'beanstandet',zurueckgezogen:'zurückgeholt'};
+const prueferList=()=>(state.pruefer||[]).filter(p=>p&&p.email);
+const reviewsOf=c=>state.reviews.filter(r=>r.claim_id===c.id).sort((a,b)=>String(a.requested_at).localeCompare(String(b.requested_at)));
+/* aktuelle Prüfung einer Abrechnung: die letzte, die nicht zurückgeholt wurde */
+const curReview=c=>{const l=reviewsOf(c).filter(r=>r.status!=='zurueckgezogen');return l[l.length-1]||null};
+const myReviews=()=>{const u=me();return u?state.reviews.filter(r=>lc(r.reviewer_email)===lc(u.email)&&r.status!=='zurueckgezogen'):[]};
+const openReviews=()=>myReviews().filter(r=>r.status==='offen');
+const isPruefer=u=>!!u&&u.role!=='admin'&&myReviews().length>0;
+function reviewCell(c){const r=curReview(c);if(!r)return '';
+  const who=esc(r.reviewer_name||r.reviewer_email),sm=t=>`<br><span class="muted" style="font-size:12.5px">${t}</span>`;
+  if(r.status==='offen')return`<br><span class="pill warn">in Prüfung</span>${sm(`bei ${who} seit ${fmtDate(r.requested_at)}`)}`
+    +(r.notify_error?`<br><span class="pill err" title="${esc(r.notify_error)}">Mail an Prüfperson fehlgeschlagen</span><br><button class="btn link" data-act="revMail" data-id="${r.id}">Mail erneut senden</button>`:'');
+  if(r.status==='freigegeben')return`<br><span class="pill paid">geprüft</span>${sm(`${who}, ${fmtDate(r.decided_at)}`)}${r.note?sm('„'+esc(r.note)+'“'):''}`;
+  return`<br><span class="pill err">beanstandet</span>${sm(`${who}, ${fmtDate(r.decided_at)}`)}${sm('„'+esc(r.note)+'“')}`}
 function go(route,extra){state.session.route=route;Object.assign(state.session,extra||{});ui.confirmDiscard=false;ui.okMsg=route==='login'?ui.okMsg:null;save();render();window.scrollTo(0,0)}
 function profileMissing(u){const p=u.profile||{},m=[];
   [['vorname','Vorname'],['nachname','Nachname'],['strasse','Straße'],['hausnr','Hausnummer'],['plz','PLZ'],['ort','Ort'],['telefon','Telefon'],['kontoinhaber','Kontoinhaber/in'],['iban','IBAN']]
@@ -709,8 +732,8 @@ function render(){syncCustomTypes();
   else{
     const nav=u.role==='admin'
       ?[['a_claims','Abrechnungen'],['a_datev','DATEV-Export'],['a_users','Nutzer'],['a_rates','Sätze'],['a_sonder','Sondersätze'],['a_konten','Kontenplan'],['a_settings','Einstellungen']]
-      :[['list','Meine Abrechnungen'],['new','Neue Abrechnung'],['profile','Mein Profil']];
-    const views={list:listView,new:newView,profile:profileView,sent:sentView,a_claims:aClaims,a_users:aUsers,a_rates:aRates,a_konten:aKonten,a_datev:aDatev,a_settings:aSettings,a_edit:aEdit,a_sonder:aSonder};
+      :[['list','Meine Abrechnungen'],['new','Neue Abrechnung'],['profile','Mein Profil'],...(isPruefer(u)?[['pruefen',`Zu prüfen${openReviews().length?` (${openReviews().length})`:''}`]]:[])];
+    const views={pruefen:pView,list:listView,new:newView,profile:profileView,sent:sentView,a_claims:aClaims,a_users:aUsers,a_rates:aRates,a_konten:aKonten,a_datev:aDatev,a_settings:aSettings,a_edit:aEdit,a_sonder:aSonder};
     const v=views[r]||(u.role==='admin'?aClaims:listView);
     const cur=r==='sent'?'list':r==='a_edit'?'a_claims':r;
     body=`<div class="shell gut"><nav class="side" aria-label="Navigation">${nav.map(([k,l])=>`<button data-act="nav" data-r="${k}" ${cur===k?'aria-current="page"':''}>${l}</button>`).join('')}</nav><main>${v(u)}</main></div>`;
@@ -848,24 +871,72 @@ function profileView(u){const p=u.profile;const miss=profileMissing(u);
     <h3 style="margin-top:16px">Funktionen mit Pauschale (§ 22 FO)</h3><div class="grid">${Object.entries(FUNKTIONEN_22).map(([k,l])=>`<label class="chk"><input type="checkbox" id="p_fn_${k}" name="fn_${k}" ${(p.funktionen||[]).includes(k)?'checked':''}><span>${l}</span></label>`).join('')}</div></section>
   <div class="row"><button class="btn primary" type="submit">Profil speichern</button></div></form>`}
 
+/* ----- Prüfperson: Zu prüfen ----- */
+function pView(u){
+  const mine=myReviews().map(r=>({r,c:state.claims.find(c=>c.id===r.claim_id)})).filter(x=>x.c);
+  const offen=mine.filter(x=>x.r.status==='offen').sort((a,b)=>String(a.r.requested_at).localeCompare(String(b.r.requested_at)));
+  const done=mine.filter(x=>x.r.status!=='offen').sort((a,b)=>String(b.r.decided_at).localeCompare(String(a.r.decided_at)));
+  const who=c=>`${esc((c.snapshot||{}).nachname||'')}, ${esc((c.snapshot||{}).vorname||'')}`;
+  return`<h1>Zu prüfen</h1><p class="sub">Abrechnungen, die die Geschäftsstelle dir zur sachlichen Prüfung weitergeleitet hat. Prüfe die Angaben und Belege und gib die Abrechnung frei. Sie geht dann zur Zahlung an die Geschäftsstelle zurück.</p>
+  ${offen.length?`<div class="tbl"><table><thead><tr><th>Nr.</th><th>Eingang</th><th>Person</th><th>Anlass</th><th class="num">Betrag</th><th>Hinweis der Geschäftsstelle</th><th></th></tr></thead><tbody>
+  ${offen.map(({r,c})=>`<tr><td class="mono">${esc(c.nr)}</td><td>${fmtDate(c.sentAt)}<br><span class="muted" style="font-size:12.5px">weitergeleitet ${fmtDate(r.requested_at)}</span></td><td>${who(c)}</td><td>${esc(c.fuer)}<br><span class="muted">${esc(c.anlass)}</span></td><td class="num">${eur(c.total)}</td><td>${esc(r.hint)||'<span class="muted">–</span>'}</td>
+    <td><div class="row"><button class="btn small" data-act="pdf" data-id="${c.id}">PDF mit Belegen</button><button class="btn small primary" data-act="pRev" data-id="${r.id}">Prüfen</button></div></td></tr>`).join('')}
+  </tbody></table></div>`:`<div class="card empty">Zurzeit liegt keine Abrechnung zur Prüfung bei dir.</div>`}
+  ${done.length?`<h2 style="margin-top:28px">Erledigt</h2><div class="tbl"><table><thead><tr><th>Nr.</th><th>Person</th><th>Anlass</th><th class="num">Betrag</th><th>Ergebnis</th><th></th></tr></thead><tbody>
+  ${done.map(({r,c})=>`<tr><td class="mono">${esc(c.nr)}</td><td>${who(c)}</td><td>${esc(c.anlass)}</td><td class="num">${eur(c.total)}</td>
+    <td>${r.status==='freigegeben'?'<span class="pill paid">freigegeben</span>':'<span class="pill err">beanstandet</span>'}<br><span class="muted" style="font-size:12.5px">${fmtDT(r.decided_at)}${r.note?' · „'+esc(r.note)+'“':''}</span></td>
+    <td><button class="btn small" data-act="pdf" data-id="${c.id}">PDF</button></td></tr>`).join('')}
+  </tbody></table></div>`:''}`}
+function revHTML(){const r=state.reviews.find(x=>x.id===ui.rev),c=r&&state.claims.find(x=>x.id===r.claim_id);if(!c)return '';const p=c.snapshot||{};
+  const rows=c.items.map((it,i)=>`<tr><td>${i+1}</td><td>${fmtDate(itemDate(it))}</td><td><b>${esc((TYPES[it.type]||{label:it.type}).label)}</b><br><span class="muted">${esc(descOf(it))}</span>${(it.receipts||[]).length?`<br><span class="pill paid">${it.receipts.length} Beleg(e)</span>`:''}</td><td class="muted" style="font-size:13.5px">${esc(it.detail||'')}</td><td class="num">${eur(it.amount)}</td></tr>`).join('');
+  return`<header><h2 style="margin:0">Abrechnung ${esc(c.nr)} prüfen</h2><button class="btn small" data-act="closeLayer">Schließen</button></header>
+  <p style="margin:0">${esc(p.nachname||'')}, ${esc(p.vorname||'')} · ${esc(c.fuer)} · ${esc(c.anlass)} · ${fmtDate(c.von)}${c.bis&&c.bis!==c.von?' bis '+fmtDate(c.bis):''}</p>
+  ${r.hint?`<div class="msg info"><b>Hinweis der Geschäftsstelle:</b> ${esc(r.hint)}</div>`:''}
+  <div class="tbl"><table><thead><tr><th>#</th><th>Datum</th><th>Position</th><th>Berechnung</th><th class="num">Betrag</th></tr></thead><tbody>${rows}</tbody>
+  <tfoot><tr><td colspan="4">Summe</td><td class="num">${eur(c.total)}</td></tr></tfoot></table></div>
+  <div class="row"><button class="btn" data-act="pdf" data-id="${c.id}">PDF mit allen Belegen ansehen</button></div>
+  <label class="fld"><span>Bemerkung (bei Beanstandung Pflicht)</span><textarea id="rv_note" rows="3" placeholder="z. B. Einsatz bestätigt, Kilometer passen">${esc(ui.revNote||'')}</textarea></label>
+  <label class="chk"><input type="checkbox" id="rv_ok" ${ui.revOk?'checked':''}><span><b>Sachlich richtig.</b> Ich habe die Abrechnung geprüft und gebe sie zur Zahlung frei.</span></label>
+  <div class="row" style="justify-content:space-between"><button class="btn danger" data-act="revDecide" data-dec="beanstandet">Beanstanden</button>
+    <button class="btn primary" data-act="revDecide" data-dec="freigegeben" ${ui.revOk?'':'disabled'}>Freigeben und zurück an die Geschäftsstelle</button></div>`}
+function fwdHTML(){const c=state.claims.find(x=>x.id===ui.fwd);if(!c)return '';const p=c.snapshot||{},cur=curReview(c),hist=reviewsOf(c),list=prueferList();
+  const own=x=>lc(x.email)===lc(p.email)||lc(x.email)===lc((ownerOf(c)||{}).email);
+  const histRows=hist.length?`<div class="tbl"><table><thead><tr><th>Weitergeleitet</th><th>Prüfperson</th><th>Ergebnis</th></tr></thead><tbody>${hist.map(r=>`<tr><td style="white-space:nowrap">${fmtDT(r.requested_at)}<br><span class="muted" style="font-size:12.5px">${esc(r.requested_by_name)}</span></td><td>${esc(r.reviewer_name)}${r.reviewer_funktion?`<br><span class="muted" style="font-size:12.5px">${esc(r.reviewer_funktion)}</span>`:''}${r.hint?`<br><span class="muted" style="font-size:12.5px">Hinweis: ${esc(r.hint)}</span>`:''}</td>
+    <td>${r.status==='offen'?'<span class="pill warn">in Prüfung</span>':r.status==='freigegeben'?'<span class="pill paid">freigegeben</span>':r.status==='beanstandet'?'<span class="pill err">beanstandet</span>':'<span class="pill draft">zurückgeholt</span>'}${r.decided_at?`<br><span class="muted" style="font-size:12.5px">${fmtDT(r.decided_at)}</span>`:''}${r.note?`<br>„${esc(r.note)}“`:''}</td></tr>`).join('')}</tbody></table></div>`:'';
+  let body;
+  if(!state.reviewsReady)body=`<div class="msg warn">Die Datenbank ist für die Prüfungsebene noch nicht vorbereitet. Bitte das Skript <span class="mono">supabase/migrations/20261217000000_pruefungsebene.sql</span> einspielen (siehe EINRICHTUNG.md).</div>`;
+  else if(cur&&cur.status==='offen')body=`<div class="msg info">Liegt seit ${fmtDT(cur.requested_at)} bei <b>${esc(cur.reviewer_name)}</b> (${esc(cur.reviewer_email)}).</div>
+    <div class="row" style="justify-content:flex-end"><button class="btn" data-act="revMail" data-id="${cur.id}">Erinnerungsmail senden</button><button class="btn danger" data-act="revWithdraw" data-id="${cur.id}">Prüfung zurückholen</button></div>
+    <p class="muted" style="margin:0;font-size:13px">Nach dem Zurückholen sieht die Prüfperson die Abrechnung nicht mehr. Danach kannst du sie an eine andere Person weiterleiten.</p>`;
+  else if(!list.length)body=`<div class="msg warn">Es sind noch keine Prüfpersonen eingetragen. <button class="btn link" data-act="fwdSettings">Zu den Einstellungen</button></div>`;
+  else body=`${cur?`<div class="msg ${cur.status==='freigegeben'?'ok':'warn'}">Bereits ${cur.status==='freigegeben'?'geprüft und freigegeben':'beanstandet'} von ${esc(cur.reviewer_name)}. Du kannst die Abrechnung erneut zur Prüfung weiterleiten.</div>`:''}
+    <fieldset class="stack" style="border:0;padding:0;margin:0;gap:8px"><legend style="font-weight:600;margin-bottom:6px">Prüfperson</legend>
+    ${list.map((x,i)=>`<label class="chk"><input type="radio" name="fwd_p" id="fwd_p_${i}" value="${i}" ${own(x)?'disabled':''}><span><b>${esc(x.name)}</b>${x.funktion?' · '+esc(x.funktion):''}<br><span class="muted" style="font-size:13px">${esc(x.email)}${own(x)?' · eigene Abrechnung, nicht wählbar':''}</span></span></label>`).join('')}</fieldset>
+    <label class="fld"><span>Hinweis an die Prüfperson (optional)</span><input id="fwd_hint" placeholder="z. B. Bitte Einsatz und Kilometer bestätigen"></label>
+    <div class="row" style="justify-content:flex-end"><button class="btn" data-act="closeLayer">Abbrechen</button><button class="btn primary" data-act="revSend" data-id="${c.id}">Weiterleiten und benachrichtigen</button></div>`;
+  return`<header><h2 style="margin:0">Abrechnung ${esc(c.nr)}: Prüfung</h2><button class="btn small" data-act="closeLayer">Schließen</button></header>
+  <p style="margin:0">${esc(p.nachname||'')}, ${esc(p.vorname||'')} · ${esc(c.fuer)} · ${esc(c.anlass)} · ${eur(c.total)}</p>
+  ${body}${histRows?`<h3 style="margin:6px 0 0">Verlauf</h3>${histRows}`:''}`}
+
 /* ----- admin ----- */
 function userName(id){const u=state.users.find(x=>x.id===id);return u?`${u.profile.nachname}, ${u.profile.vorname}`:'?'}
 function aClaims(){
   const f=ui.filter;let list=state.claims.filter(c=>c.status!=='entwurf');
-  if(f.status)list=list.filter(c=>c.status===f.status);if(f.fuer)list=list.filter(c=>c.fuer===f.fuer);
+  if(f.status){const rs={r_offen:'offen',r_frei:'freigegeben',r_bean:'beanstandet'}[f.status];list=rs?list.filter(c=>{const r=curReview(c);return r&&r.status===rs}):list.filter(c=>c.status===f.status)}if(f.fuer)list=list.filter(c=>c.fuer===f.fuer);
   if(f.q){const q=f.q.toLowerCase();list=list.filter(c=>(userName(c.userId)+' '+c.anlass+' '+c.nr).toLowerCase().includes(q))}
   list.sort((a,b)=>b.sentAt.localeCompare(a.sentAt));
   const open=state.claims.filter(c=>c.status==='versendet');
-  return`<h1>Abrechnungen</h1><p class="sub">Alle eingegangenen Abrechnungen. Offen: ${open.length} über ${eur(open.reduce((a,c)=>a+c.total,0))}.</p>
+  const inPr=state.claims.filter(c=>{const r=curReview(c);return r&&r.status==='offen'}).length;
+  return`<h1>Abrechnungen</h1><p class="sub">Alle eingegangenen Abrechnungen. Offen: ${open.length} über ${eur(open.reduce((a,c)=>a+c.total,0))}.${inPr?` In Prüfung: ${inPr}.`:''}</p>
   <div class="card" style="margin-bottom:14px"><div class="grid">
-    <label class="fld"><span>Status</span><select id="f_status" data-filter="status"><option value="">alle</option><option value="versendet" ${f.status==='versendet'?'selected':''}>versendet (offen)</option><option value="ausgezahlt" ${f.status==='ausgezahlt'?'selected':''}>ausgezahlt</option></select></label>
+    <label class="fld"><span>Status</span><select id="f_status" data-filter="status"><option value="">alle</option><option value="versendet" ${f.status==='versendet'?'selected':''}>versendet (offen)</option><option value="ausgezahlt" ${f.status==='ausgezahlt'?'selected':''}>ausgezahlt</option>${[['r_offen','in Prüfung'],['r_frei','geprüft'],['r_bean','beanstandet']].map(([k,l])=>`<option value="${k}" ${f.status===k?'selected':''}>${l}</option>`).join('')}</select></label>
     <label class="fld"><span>Abrechnung für</span><select id="f_fuer" data-filter="fuer"><option value="">alle</option>${['HBV',...BEZIRKE.map(b=>'Bezirk '+b)].map(o=>`<option ${f.fuer===o?'selected':''}>${o}</option>`).join('')}</select></label>
     <label class="fld"><span>Suche</span><input id="f_q" data-filter="q" value="${esc(f.q)}" placeholder="Name, Anlass, Nummer"></label></div></div>
   ${list.length?`<div class="tbl"><table><thead><tr><th>Nr.</th><th>Eingang</th><th>Person</th><th>Für</th><th>Anlass</th><th class="num">Betrag</th><th>Status</th><th>DATEV</th><th></th></tr></thead><tbody>
   ${list.map(c=>`<tr><td class="mono">${c.nr}</td><td>${fmtDate(c.sentAt)}</td><td>${esc(userName(c.userId))}<br><span class="muted" style="font-size:13px">${esc(funktionenText(c.snapshot.funktionen))}</span></td><td>${esc(c.fuer)}</td><td>${esc(c.anlass)}</td><td class="num">${eur(c.total)}</td>
-    <td>${statusPill(c)}${c.paidAt?`<br><span class="muted" style="font-size:12.5px">${fmtDate(c.paidAt)}</span>`:''}<br>${mailState(c)}${c._mail&&c._mail.sentAt?'':`<br><button class="btn link" data-act="resend" data-id="${c.id}">Mail senden</button>`}</td>
+    <td>${statusPill(c)}${c.paidAt?`<br><span class="muted" style="font-size:12.5px">${fmtDate(c.paidAt)}</span>`:''}${reviewCell(c)}<br>${mailState(c)}${c._mail&&c._mail.sentAt?'':`<br><button class="btn link" data-act="resend" data-id="${c.id}">Mail senden</button>`}</td>
     <td>${c.exportedAt?`<span class="pill paid">${fmtDate(c.exportedAt)}</span>`:'<span class="pill draft">offen</span>'}${c.changedAfterExport?'<br><span class="pill warn">nach Export geändert</span>':''}${c.checked?'<br><span class="muted" style="font-size:12.5px">Kontierung geprüft</span>':''}</td>
-    <td><div class="row"><button class="btn small" data-act="pdf" data-id="${c.id}">PDF</button><button class="btn small" data-act="adminEdit" data-id="${c.id}">Bearbeiten</button><button class="btn small danger" data-act="delAsk" data-id="${c.id}">Löschen</button><button class="btn small" data-act="detail" data-id="${c.id}">Kontierung</button>${c.status==='versendet'?`<button class="btn small" data-act="paid" data-id="${c.id}">Als ausgezahlt markieren</button>`:`<button class="btn small" data-act="unpaid" data-id="${c.id}">Zurücksetzen</button>`}</div></td></tr>`).join('')}
+    <td><div class="row"><button class="btn small" data-act="pdf" data-id="${c.id}">PDF</button><button class="btn small" data-act="adminEdit" data-id="${c.id}">Bearbeiten</button><button class="btn small danger" data-act="delAsk" data-id="${c.id}">Löschen</button><button class="btn small" data-act="detail" data-id="${c.id}">Kontierung</button><button class="btn small" data-act="revOpen" data-id="${c.id}">${curReview(c)&&curReview(c).status==='offen'?'Prüfung verwalten':'Zur Prüfung'}</button>${c.status==='versendet'?`<button class="btn small${ui.paidConfirm===c.id?' danger':''}" data-act="paid" data-id="${c.id}">${ui.paidConfirm===c.id?'Trotzdem als ausgezahlt markieren':'Als ausgezahlt markieren'}</button>`:`<button class="btn small" data-act="unpaid" data-id="${c.id}">Zurücksetzen</button>`}</div></td></tr>`).join('')}
   </tbody></table></div>`:`<div class="card empty">Keine Abrechnungen für diesen Filter.</div>`}`;
 }
 function aUsers(){const list=state.users.filter(u=>u.role!=='admin');
@@ -980,7 +1051,7 @@ function aEdit(){const c=edClaim();if(!c)return aClaims();const u=ownerOf(c),p=c
     <div class="mb">Die Geschäftsstelle hat deine Abrechnung ${esc(c.nr)} geprüft und korrigiert.\n\nUrsprünglicher Betrag: ${eur(c.originalTotal??c.total)}\nNeuer Betrag: ${eur(c.total)}\n\nÄnderungen:\n${(c.log||[]).map(l=>l.what.map(w=>'• '+w).join('\n')+(l.reason?`\n  Grund: ${l.reason}`:'')).join('\n')}\n\nDie korrigierte Abrechnung ist angehängt.</div>
     <div class="att"><span>📎 Abrechnung_${esc(c.nr)}_korrigiert.pdf</span></div></div>`;
   return`<div class="row" style="justify-content:space-between;margin-bottom:4px"><h1 style="margin:0">Abrechnung ${esc(c.nr)} korrigieren</h1><div class="row"><button class="btn danger" data-act="delAsk" data-id="${c.id}">Abrechnung löschen</button><button class="btn" data-act="nav" data-r="a_claims">Zurück zur Liste</button></div></div>
-  <p class="sub">${esc(p.nachname)}, ${esc(p.vorname)}${funktionenText(p.funktionen)?' ('+esc(funktionenText(p.funktionen))+')':''} · eingegangen am ${fmtDate(c.sentAt)} · ${statusPill(c)}</p>
+  <p class="sub">${esc(p.nachname)}, ${esc(p.vorname)}${funktionenText(p.funktionen)?' ('+esc(funktionenText(p.funktionen))+')':''} · eingegangen am ${fmtDate(c.sentAt)} · ${statusPill(c)}${reviewCell(c).replace(/<br>/g,' ')}</p>
   ${c.changedAfterExport?`<div class="msg warn" style="margin-bottom:14px">Diese Abrechnung war schon an DATEV übergeben. Die Differenz von ${eur(c.total-(c.totalAtExport??c.originalTotal??c.total))} muss in DATEV nachgebucht werden.</div>`:''}
   <div class="split"><div class="stack">
     <section class="card"><label class="fld"><span>Grund der Korrektur (wird bei jeder Änderung protokolliert)</span><input id="a_reason" value="${esc(ui.adminReason)}" placeholder="z. B. Kilometer laut Routenplaner angepasst"></label></section>
@@ -1043,6 +1114,15 @@ function aSettings(){const s=state.settings;
     <label class="fld"><span>Bezirke</span><input id="s_bez" value="${esc(BEZIRKE.join(', '))}" disabled></label>
     <label class="fld"><span>Frist Maßnahmen</span><input id="s_f1" value="6 Wochen (§ 10 Abs. 3 FO), nur Warnung" disabled></label>
     <label class="fld"><span>Frist Auslagen</span><input id="s_f2" value="quartalsweise (§ 12 Abs. 2 FO), nur Warnung" disabled></label></div></section>
+  <section class="card stack"><div><h2 style="margin:0">Prüfpersonen</h2>
+    <p class="muted" style="margin:4px 0 0">An diese Personen können einzelne Abrechnungen zur sachlichen Prüfung weitergeleitet werden. Sie melden sich mit der hier eingetragenen E-Mail-Adresse im Portal an und sehen dann nur die Abrechnungen, die an sie weitergeleitet wurden. Zum Entfernen einer Person die Zeile leeren. Die Liste kann nur die Geschäftsstelle sehen.</p></div>
+    ${state.reviewsReady?'':'<div class="msg warn">Die Datenbank ist für die Prüfungsebene noch nicht vorbereitet. Prüfpersonen lassen sich erst nach dem Skript aus EINRICHTUNG.md, Abschnitt 7, speichern.</div>'}
+    ${[...state.pruefer,{},{},{},{}].slice(0,Math.max(4,state.pruefer.length+1)).map((x,i)=>{const acc=x.email?state.users.find(u=>lc(u.email)===lc(x.email)):null;
+      return`<div class="grid">
+      <label class="fld"><span>Name</span><input id="pr_name_${i}" name="pr_name_${i}" value="${esc(x.name||'')}"></label>
+      <label class="fld"><span>Funktion / Bereich</span><input id="pr_fkt_${i}" name="pr_fkt_${i}" value="${esc(x.funktion||'')}" placeholder="z. B. SR-Ausbildung"></label>
+      <label class="fld"><span>E-Mail-Adresse</span><input id="pr_mail_${i}" name="pr_mail_${i}" type="email" value="${esc(x.email||'')}">${x.email?`<small class="muted">${acc?'Konto im Portal vorhanden':'noch kein Konto: Die Person registriert sich mit dieser Adresse.'}</small>`:''}</label></div>`}).join('')}
+  </section>
   <div class="row"><button class="btn primary">Speichern</button></div></form>`}
 
 /* ----- layers: editor + pdf ----- */
@@ -1060,6 +1140,8 @@ function renderLayer(){syncCustomTypes();
       <label class="fld"><span>Grund der Löschung</span><input id="del_reason" placeholder="z. B. doppelt eingereicht (siehe ${esc(c.nr)})"></label>
       <label class="chk"><input type="checkbox" id="del_notify" checked><span>Person und ${esc(state.settings.recipient)} per E-Mail über die Löschung informieren</span></label>
       <div class="row" style="justify-content:flex-end"><button class="btn" data-act="delCancel">Abbrechen</button><button class="btn primary" data-act="delDo" data-id="${c.id}">Endgültig löschen</button></div></div></div>`;return}}
+  if(ui.fwd){L.innerHTML=`<div class="scrim"><div class="modal" role="dialog" aria-modal="true" style="width:min(720px,100%)">${fwdHTML()}</div></div>`;return}
+  if(ui.rev){L.innerHTML=`<div class="scrim"><div class="modal" role="dialog" aria-modal="true" style="width:min(900px,100%)">${revHTML()}</div></div>`;return}
   if(ui.detail){L.innerHTML=`<div class="scrim"><div class="modal" role="dialog" aria-modal="true">${detailHTML(state.claims.find(c=>c.id===ui.detail))}</div></div>`;return}
   if(ui.editor){L.innerHTML=`<div class="scrim"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="edTitle">${editorHTML()}</div></div>`;return}
   L.innerHTML='';
@@ -1135,8 +1217,11 @@ async function pdfToJpegs(bytes){if(!window.pdfjsLib)return[];const out=[];
       await pg.render({canvasContext:x,viewport:v}).promise;const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.8));out.push(new Uint8Array(await b.arrayBuffer()))}}catch(e){console.error(e)}
   return out}
 async function fetchReceipt(r){const{data,error}=await sb.storage.from(BUCKET).download(r.path);if(error)throw error;return new Uint8Array(await data.arrayBuffer())}
-async function buildPdf(c){
+/* opt.pruef === false: ohne Prüfvermerk (für alles, was an die abrechnende Person geht)
+   opt.maskBank: IBAN gekürzt (Vorschau für Prüfpersonen, die die Bankverbindung nicht brauchen) */
+async function buildPdf(c,opt={}){
   const{PDFDocument,StandardFonts,rgb,degrees}=PDFLib;
+  const rv=opt.pruef===false||c.status==='entwurf'?[]:reviewsOf(c).filter(r=>r.status!=='zurueckgezogen'),rvCur=rv[rv.length-1]||null;
   const u=ownerOf(c),draft=c.status==='entwurf',p=draft?{...u.profile,email:u.email}:(c.snapshot||{...u.profile,email:u.email});
   const items=c.items.map((it,i)=>{const k=it.kontoFinal||itemKonto(it,c,u);if(draft){const ev=evalItem(it,ctxFor(c,u,it.id));return{...it,amount:ev.amount,detail:ev.detail,n:i+1,kontoR:k}}return{...it,n:i+1,kontoR:k}});
   const total=items.reduce((a,i)=>a+i.amount,0),nr=draft?'Entwurf':c.nr,corr=!!(c.log&&c.log.length);
@@ -1158,9 +1243,11 @@ async function buildPdf(c){
     if(first){if(logo)pg.drawImage(logo,{x:W-M-64,y:H-M-64,width:64,height:64});
       txt('HESSISCHER BASKETBALL VERBAND E. V.',M,y-8,7.5,B,MUT);
       txt(`Abrechnung ${nr}${corr?' (korrigiert)':''}`,M,y-31,19,B);
-      txt(draft?'noch nicht eingereicht':'eingereicht am '+fmtDT(c.sentAt),M,y-46,9,F,MUT);
-      if(corr)txt('korrigiert durch die Geschäftsstelle am '+fmtDT(c.log[c.log.length-1].at),M,y-58,9,F,MUT);
-      y-=74;pg.drawLine({start:{x:M,y},end:{x:W-M,y},thickness:1.6,color:ACC});y-=14}
+      const subs=[draft?'noch nicht eingereicht':'eingereicht am '+fmtDT(c.sentAt),corr?'korrigiert durch die Geschäftsstelle am '+fmtDT(c.log[c.log.length-1].at):'',
+        !rvCur?'':rvCur.status==='freigegeben'?`sachlich geprüft und freigegeben von ${rvCur.reviewer_name} am ${fmtDT(rvCur.decided_at)}`
+          :rvCur.status==='beanstandet'?`bei der Prüfung beanstandet von ${rvCur.reviewer_name} am ${fmtDT(rvCur.decided_at)}`:`zur Prüfung bei ${rvCur.reviewer_name} seit ${fmtDT(rvCur.requested_at)}`].filter(Boolean);
+      subs.forEach((t,k)=>txt(t,M,y-46-12*k,9,k>0&&rvCur&&k===subs.length-1?B:F,MUT));
+      y-=74+Math.max(0,subs.length-2)*12;pg.drawLine({start:{x:M,y},end:{x:W-M,y},thickness:1.6,color:ACC});y-=14}
     else{txt(`Abrechnung ${nr} · Fortsetzung`,M,y-8,8,B,MUT);y-=22}}
   const COL=[{x:M,w:18},{x:M+18,w:52},{x:M+70,w:170},{x:M+240,w:150},{x:M+390,w:46},{x:M+436,w:CW-436}];
   function tableHeader(){['#','Datum','Position','Berechnung','Konto','Betrag'].forEach((h,i)=>i===5?rtxt(h.toUpperCase(),W-M,y-9,7,B,MUT):txt(h.toUpperCase(),COL[i].x+2,y-9,7,B,MUT));y-=13;hline(y,INK,.8);y-=2}
@@ -1185,7 +1272,7 @@ async function buildPdf(c){
   need(30,false);y-=4;hline(y,INK,1.2);y-=15;txt(total<0?'Saldo: an den HBV zu überweisen':'Saldo: Auszahlungsbetrag',M+2,y,10.5,B);rtxt(eur(Math.abs(total)),W-M,y,10.5,B);y-=24;
   need(80,false);
   const bank=total<0?['ÜBERWEISUNG AN DEN HBV',[eur(Math.abs(total)),state.settings.hbvBank||'Bankverbindung des HBV','Verwendungszweck: Abrechnung '+nr]]
-    :['BANKVERBINDUNG FÜR DIE AUSZAHLUNG',[p.kontoinhaber||'',ibanFmt(p.iban||''),p.bic?'BIC '+p.bic:''].filter(Boolean)];
+    :['BANKVERBINDUNG FÜR DIE AUSZAHLUNG',[p.kontoinhaber||'',opt.maskBank?ibanMask(p.iban||''):ibanFmt(p.iban||''),!opt.maskBank&&p.bic?'BIC '+p.bic:''].filter(Boolean)];
   yl=y;txt(bank[0],M,yl,7,B,MUT);yl-=13;for(const l of bank[1])for(const w of wrap(l,F,9,CW/2-14)){txt(w,M,yl,9);yl-=12}
   const erkTxt=draft?ERKL.map(e=>({titel:e.t,text:e.x,ok:!!(c.erkl&&c.erkl[e.k])})):c.erklaerungen?c.erklaerungen.map(e=>({...e,ok:true})):null;
   const erkAll=erkTxt?erkTxt.every(e=>e.ok):!!c.confirm;
@@ -1202,6 +1289,13 @@ async function buildPdf(c){
   if(corr){y-=8;need(30,false);for(const w of wrap(`KORREKTUREN DER GESCHÄFTSSTELLE · EINGEREICHT ${eur(Math.abs(c.originalTotal??total))}, KORRIGIERT ${eur(Math.abs(total))}`,B,7,CW)){txt(w,M,y,7,B,MUT);y-=10}y-=3;
     for(const l of c.log){const ls=[...l.what.flatMap(w=>wrap(w,F,8.5,CW-110).map(t=>[t,F])),...(l.reason?wrap('Grund: '+l.reason,IT,8.5,CW-110).map(t=>[t,IT]):[])];
       need(ls.length*11+5,false);txt(fmtDT(l.at),M,y,8.5,F,MUT);ls.forEach(([t,f],k)=>txt(t,M+110,y-k*11,8.5,f));y-=ls.length*11+5}}
+  if(rv.length){y-=8;need(40,false);txt('PRÜFVERMERK',M,y,7,B,MUT);y-=13;const OK=rgb(.1,.45,.2);
+    for(const r of rv){const lines=[[`Zur sachlichen Prüfung weitergeleitet am ${fmtDT(r.requested_at)} an ${r.reviewer_name}${r.reviewer_funktion?' ('+r.reviewer_funktion+')':''}`,F,INK],
+        r.hint?[`Hinweis der Geschäftsstelle: ${r.hint}`,IT,MUT]:null,
+        r.status==='freigegeben'?[`[x] Sachlich richtig. Freigegeben von ${r.reviewer_name} (${r.reviewer_email}) am ${fmtDT(r.decided_at)}`,B,OK]
+          :r.status==='beanstandet'?[`Beanstandet von ${r.reviewer_name} (${r.reviewer_email}) am ${fmtDT(r.decided_at)}`,B,ACC]:['Prüfung noch offen',IT,MUT],
+        r.note?[`${r.status==='beanstandet'?'Begründung':'Bemerkung'}: ${r.note}`,IT,INK]:null].filter(Boolean);
+      const ws=lines.flatMap(([t,f,col])=>wrap(t,f,8.5,CW).map(w=>[w,f,col]));need(ws.length*11+6,false);for(const [w,f,col] of ws){txt(w,M,y,8.5,f,col);y-=11}y-=5}}
   const rec=items.flatMap(i=>i.receipts.map(r=>({r,n:i.n})));
   if(rec.length){y-=8;need(24,false);for(const w of wrap(`Belege: ${rec.length} Datei(en), ab Seite ${own.length+1} angehängt.`,F,8.5,CW)){txt(w,M,y,8.5,F,MUT);y-=11}}
   const ownCount=own.length;
@@ -1226,19 +1320,19 @@ async function buildPdf(c){
 /* ---------- actions ---------- */
 const A={
   nav:el=>{ui.regMsg=null;go(el.dataset.r)},
-  logout:async()=>{await flush();await sb.auth.signOut();state.session.userId=null;state.users=[];state.claims=[];synced={};ui.editor=null;ui.pdf=null;ui.detail=null;go('login')},
+  logout:async()=>{await flush();await sb.auth.signOut();state.session.userId=null;state.users=[];state.claims=[];state.reviews=[];synced={};ui.editor=null;ui.pdf=null;ui.detail=null;ui.fwd=null;ui.rev=null;go('login')},
   resendSignup:async()=>{const em=state.session.verifyEmail;if(!em)return;busy('Bestätigungsmail wird gesendet …');
     const{error}=await sb.auth.resend({type:'signup',email:em,options:{emailRedirectTo:siteUrl()}});unbusy();toast(error?'Senden fehlgeschlagen: '+errText(error):'Bestätigungsmail wurde erneut gesendet.')},
   pdf:async el=>{const c=state.claims.find(x=>x.id===el.dataset.id);if(!c)return;busy('PDF wird erstellt …');
     try{await flush();let blob=null;
-      if(c.status!=='entwurf'&&!adminMode()){const{data}=await sb.storage.from(BUCKET).download(pdfPathOf(c));if(data)blob=new Blob([data],{type:'application/pdf'})}
-      if(!blob)blob=new Blob([await buildPdf(c)],{type:'application/pdf'});
+      if(c.status!=='entwurf'&&!adminMode()&&!reviewsOf(c).some(r=>r.status!=='zurueckgezogen')){const{data}=await sb.storage.from(BUCKET).download(pdfPathOf(c));if(data)blob=new Blob([data],{type:'application/pdf'})}
+      const u=me();if(!blob)blob=new Blob([await buildPdf(c,{maskBank:u.role!=='admin'&&c.userId!==u.id})],{type:'application/pdf'});
       ui.busy=null;ui.pdf={url:URL.createObjectURL(blob),name:pdfName(c)};renderLayer()}
     catch(e){console.error(e);unbusy();toast('PDF konnte nicht erstellt werden: '+errText(e))}},
-  closeLayer:(el,e)=>{if(el.dataset.self&&e.target!==el)return;if(ui.pdf)setTimeout(()=>URL.revokeObjectURL(ui.pdf.url),1000);ui.pdf=null;ui.editor=null;ui.detail=null;renderLayer()},
+  closeLayer:(el,e)=>{if(el.dataset.self&&e.target!==el)return;if(ui.pdf){const u=ui.pdf.url;setTimeout(()=>URL.revokeObjectURL(u),1000);ui.pdf=null;if(ui.rev||ui.fwd){renderLayer();return}}ui.editor=null;ui.detail=null;ui.fwd=null;ui.rev=null;renderLayer()},
   resend:async el=>{const c=state.claims.find(x=>x.id===el.dataset.id);if(!c)return;busy('E-Mail wird verschickt …');
     let r=await sendMail(c,'submit');
-    if(!r.ok&&/PDF/i.test(r.error||'')){try{busy('PDF wird neu erstellt …');await uploadPdf(pdfPathOf(c),await buildPdf(c));busy('E-Mail wird verschickt …');r=await sendMail(c,'submit')}catch(e){r={ok:false,error:errText(e)}}}
+    if(!r.ok&&/PDF/i.test(r.error||'')){try{busy('PDF wird neu erstellt …');await uploadPdf(pdfPathOf(c),await buildPdf(c,{pruef:false}));busy('E-Mail wird verschickt …');r=await sendMail(c,'submit')}catch(e){r={ok:false,error:errText(e)}}}
     ui.sendResult=r;unbusy();render();toast(r.ok?'E-Mail verschickt.':'Versand fehlgeschlagen: '+r.error)},
   copy:el=>{const src=state.claims.find(c=>c.id===el.dataset.id);const d=getDraft(false);
     if(d&&d.items.length){toast('Es gibt schon einen Entwurf. Bitte ihn zuerst absenden oder verwerfen.');return}
@@ -1262,14 +1356,14 @@ const A={
       if(notify){const{error}=await sb.functions.invoke(CFG.functionName||'send-claim',{body:{claimId:c.id,mode:'deleted',reason}});if(error)console.warn(error)}
       const me_=me();
       const{error:le}=await sb.from('claim_deletions').insert({claim_id:c.id,nr:c.nr,user_id:c.userId,total:c.total??null,reason,deleted_by:me_.id,deleted_by_name:`${me_.profile.vorname} ${me_.profile.nachname}`.trim(),snapshot:claimRow(c).data});if(le)throw le;
-      const paths=[...new Set([pdfPathOf(c),`${c.userId}/${c.id}/abrechnung.pdf`,...(c.log||[]).map((l,i)=>`${c.userId}/${c.id}/abrechnung_korrigiert_${i+1}.pdf`),...c.items.flatMap(it=>(it.receipts||[]).map(r=>r.path))].filter(Boolean))];
+      const paths=[...new Set([pdfPathOf(c),`${c.userId}/${c.id}/abrechnung.pdf`,`${c.userId}/${c.id}/abrechnung_geprueft.pdf`,...(c.log||[]).map((l,i)=>`${c.userId}/${c.id}/abrechnung_korrigiert_${i+1}.pdf`),...c.items.flatMap(it=>(it.receipts||[]).map(r=>r.path))].filter(Boolean))];
       const{error:se}=await sb.storage.from(BUCKET).remove(paths);if(se)console.warn(se);
       const{error:de}=await sb.from('claims').delete().eq('id',c.id);if(de)throw de;
       state.claims=state.claims.filter(x=>x!==c);delete synced['c:'+c.id];ui.del=null;ui.busy=null;
       go('a_claims');toast(`Abrechnung ${c.nr} wurde gelöscht.`)}
     catch(e){console.error(e);unbusy();toast('Löschen fehlgeschlagen: '+errText(e))}},
   sendCorr:async()=>{const c=edClaim();busy('Korrigierte Abrechnung wird erstellt …');
-    try{await flush();const path=`${c.userId}/${c.id}/abrechnung_korrigiert_${(c.log||[]).length}.pdf`;await uploadPdf(path,await buildPdf(c));
+    try{await flush();const path=`${c.userId}/${c.id}/abrechnung_korrigiert_${(c.log||[]).length}.pdf`;await uploadPdf(path,await buildPdf(c,{pruef:false}));
       c.pdfPath=path;await flush();busy('E-Mail wird verschickt …');const r=await sendMail(c,'correction');if(!r.ok)throw new Error(r.error);
       c.correctionSentAt=new Date().toISOString();save();unbusy();render();toast('Korrigierte Abrechnung verschickt.')}
     catch(e){unbusy();render();toast('Versand fehlgeschlagen: '+errText(e))}},
@@ -1292,12 +1386,44 @@ const A={
       const{data,error}=await sb.from('claims').update(claimRow(c)).eq('id',c.id).select().single();
       if(error){Object.assign(c,JSON.parse(backup));throw error}
       c.nr=data.nr;synced['c:'+c.id]=JSON.stringify(claimRow(c));
-      busy('PDF mit allen Belegen wird erstellt …');await uploadPdf(pdfPathOf(c),await buildPdf(c));
+      busy('PDF mit allen Belegen wird erstellt …');await uploadPdf(pdfPathOf(c),await buildPdf(c,{pruef:false}));
       busy('E-Mail wird verschickt …');ui.sendResult=await sendMail(c,'submit');
       unbusy();go('sent',{sentId:c.id})}
     catch(e){console.error(e);unbusy();if(c.status==='versendet'){ui.sendResult={ok:false,error:errText(e)};go('sent',{sentId:c.id})}else{render();toast('Einreichen fehlgeschlagen: '+errText(e))}}},
-  paid:el=>{const c=state.claims.find(x=>x.id===el.dataset.id);c.status='ausgezahlt';c.paidAt=new Date().toISOString();save();render();toast(`Abrechnung ${c.nr} als ausgezahlt markiert.`)},
+  paid:el=>{const c=state.claims.find(x=>x.id===el.dataset.id),r=curReview(c);
+    if(r&&(r.status==='offen'||r.status==='beanstandet')&&ui.paidConfirm!==c.id){ui.paidConfirm=c.id;render();
+      toast(r.status==='offen'?`Die Prüfung bei ${r.reviewer_name} ist noch offen. Zum Auszahlen bitte noch einmal klicken.`:`Die Abrechnung wurde beanstandet. Zum Auszahlen bitte noch einmal klicken.`);return}
+    ui.paidConfirm=null;c.status='ausgezahlt';c.paidAt=new Date().toISOString();save();render();toast(`Abrechnung ${c.nr} als ausgezahlt markiert.`)},
   unpaid:el=>{const c=state.claims.find(x=>x.id===el.dataset.id);c.status='versendet';delete c.paidAt;save();render()},
+  revOpen:el=>{ui.fwd=el.dataset.id;ui.paidConfirm=null;renderLayer()},
+  fwdSettings:()=>{ui.fwd=null;renderLayer();go('a_settings')},
+  revSend:async el=>{const c=state.claims.find(x=>x.id===el.dataset.id),sel=document.querySelector('input[name="fwd_p"]:checked');
+    if(!sel){toast('Bitte eine Prüfperson auswählen.');return}
+    const x=prueferList()[+sel.value],a=me(),hint=(document.getElementById('fwd_hint')?.value||'').trim().slice(0,500);
+    busy('Abrechnung wird weitergeleitet …');
+    try{const{data,error}=await sb.from('claim_reviews').insert({claim_id:c.id,reviewer_email:lc(x.email),reviewer_name:x.name,reviewer_funktion:x.funktion||'',hint,requested_by_name:`${a.profile.vorname} ${a.profile.nachname}`.trim()}).select().single();
+      if(error)throw error;state.reviews.push(data);
+      busy('Prüfperson wird benachrichtigt …');const m=await revNotify(data);
+      ui.fwd=null;unbusy();render();toast(m.ok?`An ${x.name} weitergeleitet und per E-Mail benachrichtigt.`:`An ${x.name} weitergeleitet. Die E-Mail konnte nicht verschickt werden: ${m.error}`)}
+    catch(e){console.error(e);unbusy();toast('Weiterleiten fehlgeschlagen: '+revErr(e))}},
+  revMail:async el=>{const r=state.reviews.find(x=>x.id===el.dataset.id);if(!r)return;busy('E-Mail wird verschickt …');const m=await revNotify(r);unbusy();render();toast(m.ok?`E-Mail an ${r.reviewer_name} verschickt.`:'Versand fehlgeschlagen: '+m.error)},
+  revWithdraw:async el=>{const r=state.reviews.find(x=>x.id===el.dataset.id);if(!r)return;busy('Prüfung wird zurückgeholt …');
+    try{const{data,error}=await sb.from('claim_reviews').update({status:'zurueckgezogen'}).eq('id',r.id).select().single();if(error)throw error;Object.assign(r,data);unbusy();render();toast(`Prüfung bei ${r.reviewer_name} zurückgeholt.`)}
+    catch(e){unbusy();toast('Zurückholen fehlgeschlagen: '+revErr(e))}},
+  pRev:el=>{ui.rev=el.dataset.id;ui.revNote='';ui.revOk=false;renderLayer();setTimeout(()=>document.getElementById('rv_note')?.focus(),0)},
+  revDecide:async el=>{const r=state.reviews.find(x=>x.id===ui.rev),c=r&&state.claims.find(x=>x.id===r.claim_id);if(!c)return;
+    const dec=el.dataset.dec,note=(ui.revNote||'').trim();
+    if(dec==='freigegeben'&&!ui.revOk){toast('Bitte zuerst den Haken „Sachlich richtig“ setzen.');return}
+    if(dec==='beanstandet'&&!note){toast('Bitte im Feld „Bemerkung“ begründen, was nicht stimmt.');document.getElementById('rv_note')?.focus();return}
+    busy('Prüfung wird gespeichert …');
+    try{const{data,error}=await sb.from('claim_reviews').update({status:dec,note}).eq('id',r.id).select().single();if(error)throw error;Object.assign(r,data)}
+    catch(e){unbusy();toast('Speichern fehlgeschlagen: '+revErr(e));return}
+    let pdfErr=null;
+    if(dec==='freigegeben'){busy('PDF mit Prüfvermerk wird erstellt …');try{await uploadPdf(`${c.userId}/${c.id}/abrechnung_geprueft.pdf`,await buildPdf(c))}catch(e){console.error(e);pdfErr=e}}
+    busy('Geschäftsstelle wird informiert …');
+    const{error:me_}=await sb.functions.invoke(CFG.functionName||'send-claim',{body:{reviewId:r.id,mode:'review_done'}});
+    ui.rev=null;unbusy();render();
+    toast((dec==='freigegeben'?`Abrechnung ${c.nr} freigegeben.`:`Abrechnung ${c.nr} beanstandet.`)+(me_?' Die Geschäftsstelle sieht das Ergebnis im Portal, die E-Mail konnte aber nicht verschickt werden.':' Die Geschäftsstelle ist informiert.')+(pdfErr?' (PDF mit Prüfvermerk konnte nicht erstellt werden.)':''))},
   rateEdit:el=>{ui.rateEdit=el.dataset.code;render()},
   rateCancel:()=>{ui.rateEdit=null;render()},
   rateNew:()=>{ui.rateNew=true;ui.rateEdit=null;render();document.getElementById('rn_area')?.focus()},
@@ -1347,6 +1473,7 @@ document.addEventListener('focusout',e=>{const el=e.target;if(!el||el.type!=='da
   if(el.dataset.ah)commitAh(el);
   else if(el.dataset.h||el.dataset.dx)setTimeout(()=>{if(document.activeElement!==el)render()},0)});
 document.addEventListener('change',e=>{const el=e.target;
+  if(el.id==='rv_ok'){ui.revOk=el.checked;renderLayer();document.getElementById('rv_ok')?.focus();return}
   if(el.type==='date'&&el.dataset.h){getDraft(true)[el.dataset.h]=el.value;save();return}
   if(el.type==='date'&&el.dataset.dx){dxState()[el.dataset.dx]=el.value;return}
   if(el.type==='date'&&el.dataset.ah)return;
@@ -1368,13 +1495,14 @@ document.addEventListener('change',e=>{const el=e.target;
   if(el.dataset.ublock){const u=state.users.find(x=>x.id===el.dataset.ublock);u.blocked=el.checked;save();toast(el.checked?'Konto gesperrt.':'Konto entsperrt.')}
 });
 document.addEventListener('input',e=>{const el=e.target;
+  if(el.id==='rv_note'){ui.revNote=el.value;return}
   if(el.id==='a_reason'){ui.adminReason=el.value;return}
   if(el.dataset.f&&ui.editor&&el.type!=='checkbox'&&el.tagName!=='SELECT'){ui.editor.item.data[el.dataset.f]=el.value;document.getElementById('calcbox').innerHTML=calcHTML()}
   if(el.dataset.h&&el.dataset.h==='anlass'){getDraft(true).anlass=el.value;save()}
   if(el.dataset.filter==='q'){ui.filter.q=el.value;clearTimeout(window._qt);window._qt=setTimeout(()=>{render();const q=document.getElementById('f_q');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}},350)}
   if(el.id==='p_iban'){const h=document.getElementById('ibanHint');const ok=ibanOk(el.value);h.textContent=el.value.trim()?(ok?'IBAN gültig':'IBAN ungültig, bitte prüfen'):'';h.style.color=el.value.trim()&&!ok?'var(--err)':'var(--ok)'}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ui.busy&&(ui.editor||ui.pdf||ui.detail||ui.del)){ui.editor=null;ui.pdf=null;ui.detail=null;ui.del=null;renderLayer()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ui.busy&&(ui.editor||ui.pdf||ui.detail||ui.del||ui.fwd||ui.rev)){if(ui.pdf&&(ui.rev||ui.fwd)){ui.pdf=null;renderLayer();return}ui.editor=null;ui.pdf=null;ui.detail=null;ui.del=null;ui.fwd=null;ui.rev=null;renderLayer()}});
 
 const FORMS={
   sonder:f=>{const E=f.elements,e=ui.sEdit,x=e!=='new'?sonderOf(e):null,used=x?sonderUsed(x.id):false;
@@ -1427,7 +1555,14 @@ const FORMS={
     if(state.accounts.some(a=>a.nr===nr)){toast('Dieses Konto gibt es schon.');return}
     if(!name){toast('Bitte eine Bezeichnung angeben.');return}
     state.accounts.push({nr,name,gruppe,aktiv:true});save();render();toast(`Konto ${fmtKonto(nr)} hinzugefügt.`)},
-  settings:f=>{state.settings.recipient=f.recipient.value.trim();state.settings.hbvBank=f.elements['hbvbank'].value.trim();state.settings.tourstops=f.elements['tourstops'].value.split('\n').map(x=>x.trim()).filter(Boolean);save();render();toast('Einstellungen gespeichert.')},
+  settings:f=>{const pr=[];for(let i=0;f.elements['pr_mail_'+i];i++){const name=f.elements['pr_name_'+i].value.trim(),funktion=f.elements['pr_fkt_'+i].value.trim(),email=lc(f.elements['pr_mail_'+i].value);
+      if(!name&&!funktion&&!email)continue;
+      if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){toast(`Prüfperson ${i+1}: Bitte eine gültige E-Mail-Adresse angeben.`);f.elements['pr_mail_'+i].focus();return}
+      if(!name){toast(`Prüfperson ${i+1}: Bitte den Namen angeben.`);f.elements['pr_name_'+i].focus();return}
+      if(pr.some(x=>x.email===email)){toast(`Die Adresse ${email} steht doppelt in der Liste.`);return}
+      pr.push({name,funktion,email})}
+    state.pruefer=pr;
+    state.settings.recipient=f.recipient.value.trim();state.settings.hbvBank=f.elements['hbvbank'].value.trim();state.settings.tourstops=f.elements['tourstops'].value.split('\n').map(x=>x.trim()).filter(Boolean);save();render();toast('Einstellungen gespeichert.')},
 };
 document.addEventListener('submit',e=>{const f=e.target;if(!f.dataset.form)return;e.preventDefault();FORMS[f.dataset.form]?.(f)});
 
