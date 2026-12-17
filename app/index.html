@@ -633,6 +633,8 @@ const PROFILE_DEFAULT={vorname:'',nachname:'',strasse:'',hausnr:'',plz:'',ort:''
 let state={users:[],claims:[],reviews:[],reviewsReady:false,pruefer:[],rates:RATE_SEED.map(r=>({...r})),accounts:KONTEN_SEED.map(k=>({...k})),specials:[],settings:{...DEFAULT_SETTINGS},session:{userId:null,route:'login'}};
 let ui={busy:null,del:null,fwd:null,rev:null,paidConfirm:null,sEdit:null,editor:null,pdf:null,detail:null,dx:null,confirmDiscard:false,rateEdit:null,filter:{status:'',fuer:'',q:''},regMsg:null,okMsg:null,sendResult:null};
 const errText=e=>(e&&(e.message||e.error_description||e.msg))||String(e);
+/* Fehlermeldung einer Edge Function: die eigene Meldung der Funktion bevorzugen */
+async function fnErrText(e){let msg=errText(e);try{const j=await e.context.json();if(j&&j.error)msg=j.error}catch(x){}return msg}
 const siteUrl=()=>CFG.siteUrl||(location.origin+location.pathname.replace(/[^/]*$/,''));
 function toUser(r){return{id:r.id,email:r.email||'',role:r.role||'user',blocked:!!r.blocked,stdKonto:r.std_konto||'',verified:true,createdAt:(r.created_at||'').slice(0,10),profile:{...PROFILE_DEFAULT,...(r.data||{})}}}
 function userRow(u){return{std_konto:u.stdKonto||'',blocked:!!u.blocked,data:u.profile}}
@@ -945,11 +947,13 @@ function fwdHTML(){const c=state.claims.find(x=>x.id===ui.fwd);if(!c)return '';c
   ${body}${histRows?`<h3 style="margin:6px 0 0">Verlauf</h3>${histRows}`:''}`}
 
 /* ----- admin ----- */
-function userName(id){const u=state.users.find(x=>x.id===id);return u?`${u.profile.nachname}, ${u.profile.vorname}`:'?'}
+function userName(id){const u=state.users.find(x=>x.id===id);return u?`${u.profile.nachname}, ${u.profile.vorname}`:'gelöschtes Konto'}
+/* Person einer Abrechnung; bei gelöschtem Konto der Name aus der Abrechnung selbst */
+function claimPerson(c){const u=state.users.find(x=>x.id===c.userId);if(u)return `${u.profile.nachname}, ${u.profile.vorname}`;const p=c.snapshot||{};return `${p.nachname||''}, ${p.vorname||''} (Konto gelöscht)`}
 function aClaims(){
   const f=ui.filter;let list=state.claims.filter(c=>c.status!=='entwurf');
   if(f.status){const rs={r_offen:'offen',r_frei:'freigegeben',r_bean:'beanstandet'}[f.status];list=rs?list.filter(c=>{const r=curReview(c);return r&&r.status===rs}):list.filter(c=>c.status===f.status)}if(f.fuer)list=list.filter(c=>c.fuer===f.fuer);
-  if(f.q){const q=f.q.toLowerCase();list=list.filter(c=>(userName(c.userId)+' '+c.anlass+' '+c.nr).toLowerCase().includes(q))}
+  if(f.q){const q=f.q.toLowerCase();list=list.filter(c=>(claimPerson(c)+' '+c.anlass+' '+c.nr).toLowerCase().includes(q))}
   list.sort((a,b)=>b.sentAt.localeCompare(a.sentAt));
   const open=state.claims.filter(c=>c.status==='versendet');
   const inPr=state.claims.filter(c=>{const r=curReview(c);return r&&r.status==='offen'}).length;
@@ -959,20 +963,48 @@ function aClaims(){
     <label class="fld"><span>Abrechnung für</span><select id="f_fuer" data-filter="fuer"><option value="">alle</option>${['HBV',...BEZIRKE.map(b=>'Bezirk '+b)].map(o=>`<option ${f.fuer===o?'selected':''}>${o}</option>`).join('')}</select></label>
     <label class="fld"><span>Suche</span><input id="f_q" data-filter="q" value="${esc(f.q)}" placeholder="Name, Anlass, Nummer"></label></div></div>
   ${list.length?`<div class="tbl"><table><thead><tr><th>Nr.</th><th>Eingang</th><th>Person</th><th>Für</th><th>Anlass</th><th class="num">Betrag</th><th>Status</th><th>DATEV</th><th></th></tr></thead><tbody>
-  ${list.map(c=>`<tr><td class="mono">${c.nr}</td><td>${fmtDate(c.sentAt)}</td><td>${esc(userName(c.userId))}<br><span class="muted" style="font-size:13px">${esc(funktionenText(c.snapshot.funktionen))}</span></td><td>${esc(c.fuer)}</td><td>${esc(c.anlass)}</td><td class="num">${eur(c.total)}</td>
+  ${list.map(c=>`<tr><td class="mono">${c.nr}</td><td>${fmtDate(c.sentAt)}</td><td>${esc(claimPerson(c))}<br><span class="muted" style="font-size:13px">${esc(funktionenText(c.snapshot.funktionen))}</span></td><td>${esc(c.fuer)}</td><td>${esc(c.anlass)}</td><td class="num">${eur(c.total)}</td>
     <td>${statusPill(c)}${c.paidAt?`<br><span class="muted" style="font-size:12.5px">${fmtDate(c.paidAt)}</span>`:''}${reviewCell(c)}<br>${mailState(c)}${c._mail&&c._mail.sentAt?'':`<br><button class="btn link" data-act="resend" data-id="${c.id}">Mail senden</button>`}</td>
     <td>${c.exportedAt?`<span class="pill paid">${fmtDate(c.exportedAt)}</span>`:'<span class="pill draft">offen</span>'}${c.changedAfterExport?'<br><span class="pill warn">nach Export geändert</span>':''}${c.checked?'<br><span class="muted" style="font-size:12.5px">Kontierung geprüft</span>':''}</td>
     <td><div class="row"><button class="btn small" data-act="pdf" data-id="${c.id}">PDF</button><button class="btn small" data-act="adminEdit" data-id="${c.id}">Bearbeiten</button><button class="btn small danger" data-act="delAsk" data-id="${c.id}">Löschen</button><button class="btn small" data-act="detail" data-id="${c.id}">Kontierung</button><button class="btn small" data-act="revOpen" data-id="${c.id}">${curReview(c)&&curReview(c).status==='offen'?'Prüfung verwalten':'Zur Prüfung'}</button>${c.status==='versendet'?`<button class="btn small${ui.paidConfirm===c.id?' danger':''}" data-act="paid" data-id="${c.id}">${ui.paidConfirm===c.id?'Trotzdem als ausgezahlt markieren':'Als ausgezahlt markieren'}</button>`:`<button class="btn small" data-act="unpaid" data-id="${c.id}">Zurücksetzen</button>`}</div></td></tr>`).join('')}
   </tbody></table></div>`:`<div class="card empty">Keine Abrechnungen für diesen Filter.</div>`}`;
 }
-function aUsers(){const list=state.users.filter(u=>u.role!=='admin');
-  return`<h1>Nutzer</h1><p class="sub">Funktionen und Lizenzen pflegen die Nutzer im Profil. Die Geschäftsstelle kann ein Standardkonto hinterlegen, mit dem neue Abrechnungen vorbelegt werden.</p>
-  <div class="tbl"><table><thead><tr><th>Name</th><th>E-Mail</th><th>Bezirk</th><th>Registriert</th><th>Profil</th><th>Funktionen und Lizenzen</th><th>Standardkonto</th><th>Gesperrt</th></tr></thead><tbody>
-  ${list.map(u=>`<tr><td>${esc(u.profile.nachname||'–')}, ${esc(u.profile.vorname||'')}</td><td>${esc(u.email)}${u.verified?'':' <span class="pill warn">nicht bestätigt</span>'}</td><td>${esc(u.profile.bezirk||'–')}</td><td>${fmtDate(u.createdAt)}</td>
+function aUsers(){const list=state.users.filter(u=>u.role!=='admin'),m=me();if(!ui.uStatus)loadUserStatus();
+  const st=ui.uStatus&&ui.uStatus.ok,dels=(ui.uStatus&&ui.uStatus.deletions)||[];
+  return`<h1>Nutzer</h1><p class="sub">Funktionen und Lizenzen pflegen die Nutzer im Profil. Die Geschäftsstelle kann ein Standardkonto hinterlegen, mit dem neue Abrechnungen vorbelegt werden. „Gesperrt“ verhindert nur die Anmeldung. „Konto löschen“ entfernt das Konto ganz, etwa bei Personen, die nicht mehr für den HBV tätig sind oder die unvollständig angelegt wurden. Eingereichte Abrechnungen bleiben dabei erhalten.</p>
+  <div class="tbl"><table><thead><tr><th>Name</th><th>E-Mail</th><th>Bezirk</th><th>Registriert</th>${st?'<th>Letzte Anmeldung</th>':''}<th>Profil</th><th>Funktionen und Lizenzen</th><th>Standardkonto</th><th>Gesperrt</th></tr></thead><tbody>
+  ${list.map(u=>`<tr><td>${esc(u.profile.nachname||'–')}, ${esc(u.profile.vorname||'')}${m&&u.id!==m.id?`<br><button class="btn link" style="color:var(--err);font-size:13.5px;padding:0" data-act="udelAsk" data-id="${u.id}">Konto löschen</button>`:''}</td><td>${esc(u.email)}${u.verified?'':' <span class="pill warn">nicht bestätigt</span>'}</td><td>${esc(u.profile.bezirk||'–')}</td><td>${fmtDate(u.createdAt)}</td>${st?`<td>${u.lastSignIn?fmtDate(u.lastSignIn):'<span class="muted">nie</span>'}</td>`:''}
     <td>${profileMissing(u).length?'<span class="pill warn">unvollständig</span>':'<span class="pill paid">vollständig</span>'}</td>
     <td style="font-size:13.5px">${esc(funktionenText(u.profile.funktionen))||'–'}${u.profile.lizenz?`<br><span class="muted">Trainer: ${LIZENZEN[u.profile.lizenz]}</span>`:''}${u.profile.srlizenz?`<br><span class="muted">SR: ${SR_LIZENZEN[u.profile.srlizenz]}</span>`:''}</td>
     <td><select id="uk_${u.id}" data-ukonto="${u.id}" style="min-width:230px">${kontoOptions(u.stdKonto||'','none')}</select></td><td><input type="checkbox" id="ub_${u.id}" data-ublock="${u.id}" ${u.blocked?'checked':''} aria-label="Konto sperren"></td></tr>`).join('')}
-  </tbody></table></div>`}
+  </tbody></table></div>
+  ${dels.length?`<details class="card" style="margin-top:18px"><summary style="cursor:pointer;font-weight:600">Gelöschte Konten (${dels.length})</summary>
+    <div class="tbl" style="margin-top:12px"><table><thead><tr><th>Gelöscht am</th><th>Name</th><th>E-Mail</th><th>Grund</th><th class="num">Abrechnungen behalten</th><th class="num">Entwürfe gelöscht</th><th>Gelöscht von</th></tr></thead><tbody>
+    ${dels.map(d=>`<tr><td>${fmtDate(d.deleted_at)}</td><td>${esc(d.name||'–')}</td><td>${esc(d.email||'–')}</td><td>${esc(d.reason)}</td><td class="num">${d.kept_claims}</td><td class="num">${d.deleted_drafts}</td><td>${esc(d.deleted_by_name||'')}</td></tr>`).join('')}
+    </tbody></table></div></details>`:''}`}
+/* Bestätigung der E-Mail-Adresse, letzte Anmeldung und Löschprotokoll nachladen (nur Geschäftsstelle, Fehler sind nicht schlimm) */
+async function loadUserStatus(){if(ui.uStatus||!sb)return;ui.uStatus={ok:false,deletions:[]};
+  try{const{data,error}=await sb.functions.invoke('delete-user',{body:{action:'status'}});
+    if(!error&&data&&Array.isArray(data.users)){const map=new Map(data.users.map(x=>[x.id,x]));
+      for(const u of state.users){const x=map.get(u.id);if(x){u.verified=!!x.confirmed;u.lastSignIn=x.lastSignIn||''}}ui.uStatus.ok=true}
+    else console.warn('Kontostatus nicht geladen:',error)}catch(e){console.warn('Kontostatus nicht geladen:',e)}
+  try{const{data,error}=await sb.from('user_deletions').select('*').order('deleted_at',{ascending:false});if(!error&&Array.isArray(data))ui.uStatus.deletions=data}catch(e){}
+  if(state.session.route==='a_users')render()}
+function udelHTML(){const u=state.users.find(x=>x.id===ui.udel);if(!u)return '';
+  const own=state.claims.filter(c=>c.userId===u.id),drafts=own.filter(c=>c.status==='entwurf'),kept=own.filter(c=>c.status!=='entwurf'),
+    unpaid=kept.filter(c=>c.status!=='ausgezahlt'),openRev=kept.filter(c=>{const r=curReview(c);return r&&r.status==='offen'}),miss=profileMissing(u);
+  const R=['nicht mehr für den HBV tätig','unvollständig angelegt'],isPruefer=(state.pruefer||[]).some(x=>lc(x.email)===lc(u.email));
+  return`<header><h2 style="margin:0">Konto löschen</h2><button class="btn small" data-act="udelCancel">Abbrechen</button></header>
+  <p style="margin:0"><strong>${esc(u.profile.nachname||'–')}, ${esc(u.profile.vorname||'')}</strong> · ${esc(u.email)}${u.verified?'':' <span class="pill warn">nicht bestätigt</span>'}<br>
+  <span class="muted">Registriert ${fmtDate(u.createdAt)||'–'}${u.lastSignIn!==undefined?` · letzte Anmeldung ${u.lastSignIn?fmtDate(u.lastSignIn):'nie'}`:''} · Profil ${miss.length?'unvollständig':'vollständig'}</span></p>
+  <div class="msg err">Gelöscht werden die Anmeldung${drafts.length?`, das Profil und ${drafts.length===1?'ein Entwurf':drafts.length+' Entwürfe'} mit Belegen`:' und das Profil'}. Das lässt sich nicht rückgängig machen. Die Person kann sich danach mit derselben E-Mail-Adresse neu registrieren.</div>
+  ${kept.length?`<div class="msg">${kept.length===1?'Eine eingereichte Abrechnung bleibt':kept.length+' eingereichte Abrechnungen bleiben'} mit Belegen und PDF erhalten (${kept.map(c=>esc(c.nr)).join(', ')}). In der Liste steht dann „Konto gelöscht“ hinter dem Namen.</div>`:''}
+  ${unpaid.length?`<div class="msg warn">Noch nicht ausgezahlt: ${unpaid.map(c=>`${esc(c.nr)} (${eur(c.total)})`).join(', ')}. Die Auszahlung kann trotzdem erfolgen, die Bankverbindung steht in der Abrechnung.</div>`:''}
+  ${openRev.length?`<div class="msg warn">Offene Prüfung: ${openRev.map(c=>esc(c.nr)).join(', ')}. Die Prüfung läuft unverändert weiter.</div>`:''}
+  ${isPruefer?'<div class="msg warn">Diese Person ist als Prüfperson eingetragen. Ohne Konto kann sie keine Prüfungen mehr bearbeiten. Bitte die Prüfperson unter Einstellungen anpassen.</div>':''}
+  <label class="fld"><span>Grund der Löschung (wird protokolliert)</span><input id="udel_reason" placeholder="z. B. nicht mehr für den HBV tätig"></label>
+  <div class="row" style="margin-top:-6px"><span class="muted" style="font-size:13.5px">Schnellauswahl:</span>${R.map(r=>`<button type="button" class="btn small" data-act="udelReason" data-r="${esc(r)}">${esc(r)}</button>`).join('')}</div>
+  <div class="row" style="justify-content:flex-end"><button class="btn" data-act="udelCancel">Abbrechen</button><button class="btn primary" data-act="udelDo" data-id="${u.id}">Konto endgültig löschen</button></div>`}
 function aRates(){
   const codes=[...new Set(state.rates.map(r=>r.code))];const areas={};codes.forEach(c=>{const r=rateRow(c);(areas[r.area]=areas[r.area]||[]).push(c)});
   const areaList=[...new Set(state.rates.map(r=>r.area))],units=[...new Set(['km','Tag','UE','Stunde','Spiel','Monat','Mannschaft','Camp','Nacht','pauschal',...state.rates.map(r=>r.unit).filter(Boolean)])];
@@ -1166,6 +1198,7 @@ function renderLayer(){syncCustomTypes();
       <label class="fld"><span>Grund der Löschung</span><input id="del_reason" placeholder="z. B. doppelt eingereicht (siehe ${esc(c.nr)})"></label>
       <label class="chk"><input type="checkbox" id="del_notify" checked><span>Person und ${esc(state.settings.recipient)} per E-Mail über die Löschung informieren</span></label>
       <div class="row" style="justify-content:flex-end"><button class="btn" data-act="delCancel">Abbrechen</button><button class="btn primary" data-act="delDo" data-id="${c.id}">Endgültig löschen</button></div></div></div>`;return}}
+  if(ui.udel){const h=udelHTML();if(!h){ui.udel=null}else{L.innerHTML=`<div class="scrim"><div class="modal" role="dialog" aria-modal="true" style="width:min(620px,100%)">${h}</div></div>`;return}}
   if(ui.fwd){L.innerHTML=`<div class="scrim"><div class="modal" role="dialog" aria-modal="true" style="width:min(720px,100%)">${fwdHTML()}</div></div>`;return}
   if(ui.rev){L.innerHTML=`<div class="scrim"><div class="modal" role="dialog" aria-modal="true" style="width:min(900px,100%)">${revHTML()}</div></div>`;return}
   if(ui.detail){L.innerHTML=`<div class="scrim"><div class="modal" role="dialog" aria-modal="true">${detailHTML(state.claims.find(c=>c.id===ui.detail))}</div></div>`;return}
@@ -1174,7 +1207,10 @@ function renderLayer(){syncCustomTypes();
 }
 const adminMode=()=>{const u=me();return !!u&&u.role==='admin'&&state.session.route==='a_edit'};
 const edClaim=()=>adminMode()?state.claims.find(c=>c.id===state.session.editId):getDraft(true);
-const ownerOf=c=>state.users.find(u=>u.id===c.userId)||me();
+const ownerOf=c=>state.users.find(u=>u.id===c.userId)||goneOwner(c)||me();
+/* Für die Geschäftsstelle: Abrechnung eines gelöschten Kontos, Angaben aus der Abrechnung selbst */
+function goneOwner(c){const m=me();if(!c||!m||m.role!=='admin'||c.userId===m.id||!c.snapshot)return null;const p=c.snapshot;
+  return{id:c.userId,email:p.email||'',role:'user',blocked:true,stdKonto:'',verified:true,deleted:true,createdAt:'',profile:{...PROFILE_DEFAULT,...p}}}
 const edOwner=()=>ownerOf(edClaim());
 function editorCtx(){const c=edClaim();return ctxFor(c,ownerOf(c),ui.editor.item.id)}
 /* Korrekturen der Geschäftsstelle: Neuberechnung ohne die Stammdaten-Kopie zu ändern, Änderungen protokollieren */
@@ -1374,6 +1410,22 @@ const A={
   adminEdit:el=>{ui.adminReason='';ui.corrMail=false;go('a_edit',{editId:el.dataset.id})},
   delAsk:el=>{ui.del=el.dataset.id;renderLayer();setTimeout(()=>document.getElementById('del_reason')?.focus(),0)},
   delCancel:()=>{ui.del=null;renderLayer()},
+  udelAsk:el=>{ui.udel=el.dataset.id;renderLayer();setTimeout(()=>document.getElementById('udel_reason')?.focus(),0)},
+  udelCancel:()=>{ui.udel=null;renderLayer()},
+  udelReason:el=>{const i=document.getElementById('udel_reason');if(i){i.value=el.dataset.r;i.focus()}},
+  udelDo:async el=>{const u=state.users.find(x=>x.id===el.dataset.id);if(!u)return;
+    const reason=(document.getElementById('udel_reason')?.value||'').trim();
+    if(!reason){toast('Bitte den Grund der Löschung eintragen.');document.getElementById('udel_reason')?.focus();return}
+    busy('Konto wird gelöscht …');
+    try{await flush();
+      const{data,error}=await sb.functions.invoke('delete-user',{body:{action:'delete',userId:u.id,reason}});
+      if(error||!data||!data.ok)throw new Error((data&&data.error)||await fnErrText(error));
+      const gone=new Set(state.claims.filter(c=>c.userId===u.id&&c.status==='entwurf').map(c=>c.id));
+      state.claims=state.claims.filter(c=>!gone.has(c.id));for(const id of gone)delete synced['c:'+id];
+      state.users=state.users.filter(x=>x.id!==u.id);delete synced['u:'+u.id];
+      ui.udel=null;ui.busy=null;ui.uStatus=null;render();
+      toast(`Konto von ${u.profile.vorname||''} ${u.profile.nachname||u.email} wurde gelöscht.${data.keptClaims?` ${data.keptClaims===1?'Eine eingereichte Abrechnung bleibt':data.keptClaims+' eingereichte Abrechnungen bleiben'} erhalten.`:''}`)}
+    catch(e){console.error(e);unbusy();toast('Löschen fehlgeschlagen: '+errText(e))}},
   delDo:async el=>{const c=state.claims.find(x=>x.id===el.dataset.id);if(!c)return;
     const reason=(document.getElementById('del_reason')?.value||'').trim(),notify=document.getElementById('del_notify')?.checked;
     if(!reason){toast('Bitte den Grund der Löschung eintragen.');return}

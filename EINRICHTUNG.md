@@ -90,3 +90,18 @@ So funktioniert es im Alltag:
 - **Prüfvermerk:** Nur Abrechnungen, die weitergeleitet wurden, tragen einen Prüfvermerk, und zwar in der PDF, die die Geschäftsstelle im Portal öffnet, und in der Mail an das Rechnungspostfach. PDFs, die an die abrechnende Person gehen (Eingangsbestätigung, korrigierte Abrechnung), enthalten keinen Prüfvermerk.
 - **Auszahlen:** Ist eine Prüfung noch offen oder wurde die Abrechnung beanstandet, verlangt „Als ausgezahlt markieren“ einen zweiten Klick.
 - **Rechte:** Prüfpersonen können keine Beträge ändern. In ihrer PDF-Vorschau ist die IBAN gekürzt. Die Regeln dafür stehen in der Datenbank, nicht nur auf der Webseite.
+
+## 8. Konten löschen (ab Dezember 2026)
+
+Die Geschäftsstelle kann unter **Nutzer** mit „Konto löschen“ die Konten von Personen entfernen, die nicht mehr für den HBV tätig sind oder die unvollständig angelegt wurden. Die Liste zeigt dafür zusätzlich, ob die E-Mail-Adresse bestätigt ist und wann die letzte Anmeldung war.
+
+- **Gelöscht werden:** Anmeldung, Profil, Entwürfe und deren Belege. Die Person kann sich danach mit derselben Adresse neu registrieren.
+- **Erhalten bleiben:** alle eingereichten Abrechnungen mit Belegen und PDF (Aufbewahrungspflicht). In der Abrechnungsliste steht dann „(Konto gelöscht)“ hinter dem Namen. PDF, Bearbeiten, DATEV-Export und Auszahlen funktionieren weiter, denn Name, Anschrift und Bankverbindung stehen in der Abrechnung selbst.
+- **Protokoll:** Jede Löschung wird mit Grund, Datum und Bearbeiter gespeichert und erscheint unter Nutzer → „Gelöschte Konten“.
+- **Nicht löschbar:** Konten der Geschäftsstelle und das eigene Konto.
+
+Einmalig einrichten:
+
+1. **Datenbank:** `supabase/migrations/20261218000000_konten_loeschen.sql` im **SQL Editor** ausführen. Das Skript löst die feste Verbindung zwischen Abrechnung und Profil und legt die Tabelle `user_deletions` an.
+2. **Funktion:** `supabase functions deploy delete-user` (mit JWT-Prüfung). Sie läuft mit Dienstrechten und prüft selbst, dass nur die Geschäftsstelle sie aufruft.
+3. **Webseite:** Push auf `main`. Ist die Funktion noch nicht eingespielt, zeigt die Nutzerliste die Spalte „Letzte Anmeldung“ nicht, und das Löschen meldet einen Fehler. Sonst ändert sich nichts.
