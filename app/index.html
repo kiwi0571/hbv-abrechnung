@@ -73,6 +73,14 @@ p{margin:0 0 10px;max-width:70ch}
 .fld.wide,.chk.wide{grid-column:1/-1}
 input,select,textarea{font:inherit;color:var(--fg);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-width:0}
 input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+.pw{position:relative;display:block}
+.fld>span.pw{font:inherit;color:inherit}
+.pw input{padding-right:46px}
+.pw input::-ms-reveal,.pw input::-ms-clear{display:none}
+.pw-eye{all:unset;position:absolute;right:3px;top:50%;transform:translateY(-50%);width:38px;height:34px;display:grid;place-items:center;border-radius:5px;color:var(--muted);cursor:pointer}
+.pw-eye:hover{color:var(--fg)}
+.pw-eye:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.pw-eye svg{width:20px;height:20px}
 input[type=checkbox],input[type=radio]{width:18px;height:18px;flex:none;accent-color:var(--accent);margin:2px 0 0}
 .chk{display:flex;gap:9px;align-items:flex-start;cursor:pointer}
 .erkl{display:flex;flex-direction:column;gap:8px}
@@ -753,13 +761,16 @@ function render(){syncCustomTypes();
 }
 
 /* ----- auth ----- */
+const EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 5.2A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6C3.9 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>';
+const pwIn=(id,auto,req)=>`<span class="pw"><input id="${id}" type="password" autocomplete="${auto}"${req?' required':''}><button type="button" class="pw-eye" data-act="pwToggle" aria-label="Passwort anzeigen" aria-pressed="false" title="Passwort anzeigen">${EYE}</button></span>`;
 function authView(r){
   if(r==='register')return`<div class="auth"><div class="card stack"><div><h1>Registrieren</h1><p class="muted">Für alle haupt- und ehrenamtlich Mitarbeitenden im HBV.</p></div>
     ${ui.regMsg?`<div class="msg err">${esc(ui.regMsg)}</div>`:''}
     <form data-form="register" class="stack" novalidate>
       <label class="fld"><span>E-Mail-Adresse</span><input id="r_email" type="email" autocomplete="email" required></label>
-      <label class="fld"><span>Passwort (mindestens 8 Zeichen)</span><input id="r_pw" type="password" autocomplete="new-password" required></label>
-      <label class="fld"><span>Passwort wiederholen</span><input id="r_pw2" type="password" autocomplete="new-password" required></label>
+      <label class="fld"><span>Passwort (mindestens 8 Zeichen)</span>${pwIn('r_pw','new-password',1)}</label>
+      <label class="fld"><span>Passwort wiederholen</span>${pwIn('r_pw2','new-password',1)}</label>
       <label class="chk"><input id="r_ds" type="checkbox"><span>Ich habe die Datenschutzinformation gelesen und bin mit der Speicherung meiner Daten für die Abrechnung einverstanden.</span></label>
       <button class="btn primary" type="submit">Konto anlegen</button></form>
     <p class="muted">Schon registriert? <button class="btn link" data-act="nav" data-r="login">Anmelden</button></p></div></div>`;
@@ -769,8 +780,8 @@ function authView(r){
     <div class="row"><button class="btn" data-act="resendSignup">Bestätigungsmail erneut senden</button><button class="btn link" data-act="nav" data-r="login">Zur Anmeldung</button></div></div></div>`;
   if(r==='newpw')return`<div class="auth"><div class="card stack"><h1>Neues Passwort</h1>
     <form data-form="newpw" class="stack">
-      <label class="fld"><span>Neues Passwort (mindestens 8 Zeichen)</span><input id="np_pw" type="password" autocomplete="new-password"></label>
-      <label class="fld"><span>Passwort wiederholen</span><input id="np_pw2" type="password" autocomplete="new-password"></label>
+      <label class="fld"><span>Neues Passwort (mindestens 8 Zeichen)</span>${pwIn('np_pw','new-password')}</label>
+      <label class="fld"><span>Passwort wiederholen</span>${pwIn('np_pw2','new-password')}</label>
       <button class="btn primary">Passwort speichern</button></form></div></div>`;
   if(r==='forgot')return`<div class="auth"><div class="card stack"><h1>Passwort vergessen</h1>
     <form data-form="forgot" class="stack"><label class="fld"><span>E-Mail-Adresse</span><input id="fg_email" type="email"></label><button class="btn primary">Link zum Zurücksetzen senden</button></form>
@@ -779,7 +790,7 @@ function authView(r){
     ${ui.regMsg?`<div class="msg err">${esc(ui.regMsg)}</div>`:''}${ui.okMsg?`<div class="msg ok">${esc(ui.okMsg)}</div>`:''}
     <form data-form="login" class="stack">
       <label class="fld"><span>E-Mail-Adresse</span><input id="l_email" type="email" autocomplete="username"></label>
-      <label class="fld"><span>Passwort</span><input id="l_pw" type="password" autocomplete="current-password"></label>
+      <label class="fld"><span>Passwort</span>${pwIn('l_pw','current-password')}</label>
       <button class="btn primary" type="submit">Anmelden</button></form>
     <div class="row"><button class="btn link" data-act="nav" data-r="forgot">Passwort vergessen</button><button class="btn link" data-act="nav" data-r="register">Neu registrieren</button></div>
     <div class="msg info">Zum ersten Mal hier? Die <a href="anleitung.html" target="_blank" rel="noopener">Anleitung mit Beispielen</a> erklärt Schritt für Schritt, wie du dich registrierst und abrechnest.</div></div></div>`;
@@ -1410,6 +1421,9 @@ const A={
       toast(r.status==='offen'?`Die Prüfung bei ${r.reviewer_name} ist noch offen. Zum Auszahlen bitte noch einmal klicken.`:`Die Abrechnung wurde beanstandet. Zum Auszahlen bitte noch einmal klicken.`);return}
     ui.paidConfirm=null;c.status='ausgezahlt';c.paidAt=new Date().toISOString();save();render();toast(`Abrechnung ${c.nr} als ausgezahlt markiert.`)},
   unpaid:el=>{const c=state.claims.find(x=>x.id===el.dataset.id);c.status='versendet';delete c.paidAt;save();render()},
+  pwToggle:el=>{const inp=el.parentNode.querySelector('input');if(!inp)return;const show=inp.type==='password';inp.type=show?'text':'password';
+    el.setAttribute('aria-pressed',String(show));const t=show?'Passwort verbergen':'Passwort anzeigen';el.setAttribute('aria-label',t);el.title=t;el.innerHTML=show?EYE_OFF:EYE;
+    inp.focus();const n=inp.value.length;try{inp.setSelectionRange(n,n)}catch(e){}},
   revOpen:el=>{ui.fwd=el.dataset.id;ui.paidConfirm=null;renderLayer()},
   fwdSettings:()=>{ui.fwd=null;renderLayer();go('a_settings')},
   revSend:async el=>{const c=state.claims.find(x=>x.id===el.dataset.id),sel=document.querySelector('input[name="fwd_p"]:checked');
