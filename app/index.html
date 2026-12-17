@@ -61,6 +61,10 @@ h3{font-size:15px;font-weight:600;margin:0 0 8px}
 p{margin:0 0 10px;max-width:70ch}
 .sub{color:var(--muted);margin-bottom:18px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px}
+.pv-cards{display:none}
+.rv-narrow,.rv-narrow-td{display:none}
+@media (max-width:700px){.rv-wide{display:none}.rv-narrow{display:inline}.rv-narrow-td{display:table-cell}.rv-actions .btn{flex:1 1 100%;white-space:normal;text-align:center}.modal{padding:16px}}
+@media (max-width:700px){.pv-tbl{display:none}.pv-cards{display:grid;gap:12px}.pv-cards .card{padding:14px 16px;display:grid;gap:6px}.pv-cards .top-l{display:flex;justify-content:space-between;gap:10px;font-weight:600}}
 .stack{display:flex;flex-direction:column;gap:16px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 14px}
@@ -732,7 +736,7 @@ function render(){syncCustomTypes();
   else{
     const nav=u.role==='admin'
       ?[['a_claims','Abrechnungen'],['a_datev','DATEV-Export'],['a_users','Nutzer'],['a_rates','Sätze'],['a_sonder','Sondersätze'],['a_konten','Kontenplan'],['a_settings','Einstellungen']]
-      :[['list','Meine Abrechnungen'],['new','Neue Abrechnung'],['profile','Mein Profil'],...(isPruefer(u)?[['pruefen',`Zu prüfen${openReviews().length?` (${openReviews().length})`:''}`]]:[])];
+      :[...(isPruefer(u)?[['pruefen',`Zu prüfen${openReviews().length?` (${openReviews().length})`:''}`]]:[]),['list','Meine Abrechnungen'],['new','Neue Abrechnung'],['profile','Mein Profil']];
     const views={pruefen:pView,list:listView,new:newView,profile:profileView,sent:sentView,a_claims:aClaims,a_users:aUsers,a_rates:aRates,a_konten:aKonten,a_datev:aDatev,a_settings:aSettings,a_edit:aEdit,a_sonder:aSonder};
     const v=views[r]||(u.role==='admin'?aClaims:listView);
     const cur=r==='sent'?'list':r==='a_edit'?'a_claims':r;
@@ -744,6 +748,7 @@ function render(){syncCustomTypes();
   ${body}
   <div class="foot-note gut">Hessischer Basketball Verband e. V. · Abrechnungen nach HBV-Finanzordnung und HBV-Honorarrichtlinien · <a href="anleitung.html" target="_blank" rel="noopener">Anleitung</a> · Fragen: ${esc(state.settings.recipient||'rechnungen@hbv-basketball.de')}</div>`;
   renderLayer();
+  const navCur=document.querySelector('nav.side [aria-current="page"]');if(navCur&&navCur.parentNode.scrollWidth>navCur.parentNode.clientWidth)navCur.parentNode.scrollLeft=Math.max(0,navCur.offsetLeft-navCur.parentNode.offsetLeft-16);
   if(aid&&!ui.editor&&!ui.pdf&&!ui.detail){const el=document.getElementById(aid);if(el)el.focus({preventScroll:true})}
 }
 
@@ -877,27 +882,37 @@ function pView(u){
   const offen=mine.filter(x=>x.r.status==='offen').sort((a,b)=>String(a.r.requested_at).localeCompare(String(b.r.requested_at)));
   const done=mine.filter(x=>x.r.status!=='offen').sort((a,b)=>String(b.r.decided_at).localeCompare(String(a.r.decided_at)));
   const who=c=>`${esc((c.snapshot||{}).nachname||'')}, ${esc((c.snapshot||{}).vorname||'')}`;
-  return`<h1>Zu prüfen</h1><p class="sub">Abrechnungen, die die Geschäftsstelle dir zur sachlichen Prüfung weitergeleitet hat. Prüfe die Angaben und Belege und gib die Abrechnung frei. Sie geht dann zur Zahlung an die Geschäftsstelle zurück.</p>
-  ${offen.length?`<div class="tbl"><table><thead><tr><th>Nr.</th><th>Eingang</th><th>Person</th><th>Anlass</th><th class="num">Betrag</th><th>Hinweis der Geschäftsstelle</th><th></th></tr></thead><tbody>
+  return`<h1>Zu prüfen</h1><p class="sub">Abrechnungen, die die Geschäftsstelle dir zur sachlichen Prüfung weitergeleitet hat. Prüfe die Angaben und Belege und gib die Abrechnung frei. Sie geht dann zur Zahlung an die Geschäftsstelle zurück. <a href="anleitung-pruefen.html" target="_blank" rel="noopener">Anleitung für Prüfpersonen</a></p>
+  ${offen.length?`<div class="tbl pv-tbl"><table><thead><tr><th>Nr.</th><th>Eingang</th><th>Person</th><th>Anlass</th><th class="num">Betrag</th><th>Hinweis der Geschäftsstelle</th><th></th></tr></thead><tbody>
   ${offen.map(({r,c})=>`<tr><td class="mono">${esc(c.nr)}</td><td>${fmtDate(c.sentAt)}<br><span class="muted" style="font-size:12.5px">weitergeleitet ${fmtDate(r.requested_at)}</span></td><td>${who(c)}</td><td>${esc(c.fuer)}<br><span class="muted">${esc(c.anlass)}</span></td><td class="num">${eur(c.total)}</td><td>${esc(r.hint)||'<span class="muted">–</span>'}</td>
     <td><div class="row"><button class="btn small" data-act="pdf" data-id="${c.id}">PDF mit Belegen</button><button class="btn small primary" data-act="pRev" data-id="${r.id}">Prüfen</button></div></td></tr>`).join('')}
-  </tbody></table></div>`:`<div class="card empty">Zurzeit liegt keine Abrechnung zur Prüfung bei dir.</div>`}
-  ${done.length?`<h2 style="margin-top:28px">Erledigt</h2><div class="tbl"><table><thead><tr><th>Nr.</th><th>Person</th><th>Anlass</th><th class="num">Betrag</th><th>Ergebnis</th><th></th></tr></thead><tbody>
+  </tbody></table></div>
+  <div class="pv-cards">${offen.map(({r,c})=>`<div class="card"><div class="top-l"><span class="mono">${esc(c.nr)}</span><span>${eur(c.total)}</span></div>
+    <div>${who(c)}<br><span class="muted">${esc(c.anlass)}</span></div>
+    <div class="muted" style="font-size:13px">eingereicht ${fmtDate(c.sentAt)} · weitergeleitet ${fmtDate(r.requested_at)}</div>
+    ${r.hint?`<div class="msg info" style="margin:0"><b>Hinweis:</b> ${esc(r.hint)}</div>`:''}
+    <div class="row"><button class="btn small" data-act="pdf" data-id="${c.id}">PDF mit Belegen</button><button class="btn small primary" data-act="pRev" data-id="${r.id}">Prüfen</button></div></div>`).join('')}</div>`:`<div class="card empty">Zurzeit liegt keine Abrechnung zur Prüfung bei dir.</div>`}
+  ${done.length?`<h2 style="margin-top:28px">Erledigt</h2><div class="tbl pv-tbl"><table><thead><tr><th>Nr.</th><th>Person</th><th>Anlass</th><th class="num">Betrag</th><th>Ergebnis</th><th></th></tr></thead><tbody>
   ${done.map(({r,c})=>`<tr><td class="mono">${esc(c.nr)}</td><td>${who(c)}</td><td>${esc(c.anlass)}</td><td class="num">${eur(c.total)}</td>
     <td>${r.status==='freigegeben'?'<span class="pill paid">freigegeben</span>':'<span class="pill err">beanstandet</span>'}<br><span class="muted" style="font-size:12.5px">${fmtDT(r.decided_at)}${r.note?' · „'+esc(r.note)+'“':''}</span></td>
     <td><button class="btn small" data-act="pdf" data-id="${c.id}">PDF</button></td></tr>`).join('')}
-  </tbody></table></div>`:''}`}
+  </tbody></table></div>
+  <div class="pv-cards">${done.map(({r,c})=>`<div class="card"><div class="top-l"><span class="mono">${esc(c.nr)}</span><span>${eur(c.total)}</span></div>
+    <div>${who(c)}<br><span class="muted">${esc(c.anlass)}</span></div>
+    <div>${r.status==='freigegeben'?'<span class="pill paid">freigegeben</span>':'<span class="pill err">beanstandet</span>'} <span class="muted" style="font-size:12.5px">${fmtDT(r.decided_at)}${r.note?' · „'+esc(r.note)+'“':''}</span></div>
+    <div class="row"><button class="btn small" data-act="pdf" data-id="${c.id}">PDF</button></div></div>`).join('')}</div>`:''}`}
 function revHTML(){const r=state.reviews.find(x=>x.id===ui.rev),c=r&&state.claims.find(x=>x.id===r.claim_id);if(!c)return '';const p=c.snapshot||{};
-  const rows=c.items.map((it,i)=>`<tr><td>${i+1}</td><td>${fmtDate(itemDate(it))}</td><td><b>${esc((TYPES[it.type]||{label:it.type}).label)}</b><br><span class="muted">${esc(descOf(it))}</span>${(it.receipts||[]).length?`<br><span class="pill paid">${it.receipts.length} Beleg(e)</span>`:''}</td><td class="muted" style="font-size:13.5px">${esc(it.detail||'')}</td><td class="num">${eur(it.amount)}</td></tr>`).join('');
+  const calc=it=>esc(it.detail||'').replace(/ (€|km|UE)/g,'\u00a0$1');
+  const rows=c.items.map((it,i)=>`<tr><td class="rv-wide">${i+1}</td><td class="rv-wide">${fmtDate(itemDate(it))}</td><td><b>${esc((TYPES[it.type]||{label:it.type}).label)}</b><br><span class="muted">${esc(descOf(it))}</span><span class="rv-narrow muted" style="font-size:13.5px"><br>${fmtDate(itemDate(it))} · ${calc(it)}</span>${(it.receipts||[]).length?`<br><span class="pill paid">${it.receipts.length} Beleg(e)</span>`:''}</td><td class="muted rv-wide" style="font-size:13.5px">${calc(it)}</td><td class="num">${eur(it.amount)}</td></tr>`).join('');
   return`<header><h2 style="margin:0">Abrechnung ${esc(c.nr)} prüfen</h2><button class="btn small" data-act="closeLayer">Schließen</button></header>
   <p style="margin:0">${esc(p.nachname||'')}, ${esc(p.vorname||'')} · ${esc(c.fuer)} · ${esc(c.anlass)} · ${fmtDate(c.von)}${c.bis&&c.bis!==c.von?' bis '+fmtDate(c.bis):''}</p>
   ${r.hint?`<div class="msg info"><b>Hinweis der Geschäftsstelle:</b> ${esc(r.hint)}</div>`:''}
-  <div class="tbl"><table><thead><tr><th>#</th><th>Datum</th><th>Position</th><th>Berechnung</th><th class="num">Betrag</th></tr></thead><tbody>${rows}</tbody>
-  <tfoot><tr><td colspan="4">Summe</td><td class="num">${eur(c.total)}</td></tr></tfoot></table></div>
+  <div class="tbl"><table><thead><tr><th class="rv-wide">#</th><th class="rv-wide">Datum</th><th>Position</th><th class="rv-wide">Berechnung</th><th class="num">Betrag</th></tr></thead><tbody>${rows}</tbody>
+  <tfoot><tr><td colspan="4" class="rv-wide">Summe</td><td class="rv-narrow-td">Summe</td><td class="num">${eur(c.total)}</td></tr></tfoot></table></div>
   <div class="row"><button class="btn" data-act="pdf" data-id="${c.id}">PDF mit allen Belegen ansehen</button></div>
   <label class="fld"><span>Bemerkung (bei Beanstandung Pflicht)</span><textarea id="rv_note" rows="3" placeholder="z. B. Einsatz bestätigt, Kilometer passen">${esc(ui.revNote||'')}</textarea></label>
   <label class="chk"><input type="checkbox" id="rv_ok" ${ui.revOk?'checked':''}><span><b>Sachlich richtig.</b> Ich habe die Abrechnung geprüft und gebe sie zur Zahlung frei.</span></label>
-  <div class="row" style="justify-content:space-between"><button class="btn danger" data-act="revDecide" data-dec="beanstandet">Beanstanden</button>
+  <div class="row rv-actions" style="justify-content:space-between"><button class="btn danger" data-act="revDecide" data-dec="beanstandet">Beanstanden</button>
     <button class="btn primary" data-act="revDecide" data-dec="freigegeben" ${ui.revOk?'':'disabled'}>Freigeben und zurück an die Geschäftsstelle</button></div>`}
 function fwdHTML(){const c=state.claims.find(x=>x.id===ui.fwd);if(!c)return '';const p=c.snapshot||{},cur=curReview(c),hist=reviewsOf(c),list=prueferList();
   const own=x=>lc(x.email)===lc(p.email)||lc(x.email)===lc((ownerOf(c)||{}).email);

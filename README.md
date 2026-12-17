@@ -19,7 +19,7 @@ Webbasiertes Abrechnungstool des Hessischen Basketball Verbands. Haupt- und ehre
 - Supabase: Anmeldung mit E-Mail-Bestätigung, Datenbank mit Row Level Security, privater Belegspeicher, Edge Function für den Mailversand
 - PDF-Erzeugung im Browser mit pdf-lib: Fotos werden in PDF-Seiten umgewandelt, PDF-Belege seitengenau angehängt
 - DATEV-Export als Excel-Datei und DATEV-CSV (Backend der Geschäftsstelle)
-- Prüfungsebene: Die Geschäftsstelle leitet einzelne Abrechnungen an eingetragene Prüfpersonen weiter, die sie sachlich prüfen und freigeben (siehe `EINRICHTUNG.md`, Abschnitt 7)
+- Prüfungsebene: Die Geschäftsstelle leitet einzelne Abrechnungen an eingetragene Prüfpersonen weiter, die sie sachlich prüfen und freigeben (siehe `EINRICHTUNG.md`, Abschnitt 7). Anleitung für die Prüfpersonen: `app/anleitung-pruefen.html`
 
 ## Versionen
 

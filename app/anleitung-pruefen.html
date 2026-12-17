@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<script>/* Alte GitHub-Adresse auf die HBV-Adresse umleiten (Pfad, Parameter und Anmelde-Token bleiben erhalten) */if(/\.github\.io$/i.test(location.hostname))location.replace('https://abrechnung.hbv-basketball.de/'+location.pathname.replace(/^\/hbv-abrechnung\/?/,'')+location.search+location.hash);</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Anleitung für Prüfpersonen · HBV-Abrechnungsportal</title>
+<meta name="description" content="Schritt für Schritt: weitergeleitete Schiedsrichter-Abrechnungen im HBV-Abrechnungsportal sachlich prüfen, freigeben oder beanstanden.">
+<link rel="icon" href="hbv-logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* Layout: eine Lesespalte mit Inhaltsverzeichnis links auf breiten Bildschirmen; Schritte als nummerierte Abschnitte mit Bildschirmfoto */
+:root{
+  --bg:#f6f4f1; --surface:#ffffff; --fg:#1f1d1a; --muted:#6b645b; --line:#e3ddd4;
+  --accent:#d9660a; --accent-fg:#ffffff; --accent-soft:#fdeedd;
+  --ok:#2f7d4f; --ok-soft:#e3f3e8; --warn:#9a5800; --warn-soft:#fff2d6;
+  --display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#161412; --surface:#211e1b; --fg:#efe9e2; --muted:#a69d92; --line:#36312b;
+  --accent:#f08a32; --accent-fg:#1b1108; --accent-soft:#3a2614;
+  --ok:#6cc08f; --ok-soft:#173222; --warn:#f0b35a; --warn-soft:#3a2c14; color-scheme:dark}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:17px;line-height:1.6}
+a{color:var(--accent)}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{background:var(--surface);border-bottom:1px solid var(--line)}
+.top .in{max-width:1180px;margin:0 auto;padding-block:12px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.brand{display:flex;gap:12px;align-items:center;text-decoration:none;color:var(--fg)}
+.brand img{width:46px;height:46px;border-radius:50%}
+.brand b{font-family:var(--display);font-size:22px;line-height:1;display:block}
+.brand small{color:var(--muted);font-size:13px}
+.cta{display:inline-flex;align-items:center;gap:10px;background:var(--accent);color:var(--accent-fg);text-decoration:none;font-weight:600;border-radius:8px;padding:12px 22px;font-size:17px;border:2px solid var(--accent)}
+.cta:hover{filter:brightness(1.07)}
+.cta:focus-visible{outline:3px solid var(--fg);outline-offset:3px}
+.cta.small{padding:8px 14px;font-size:15px}
+.cta svg{width:18px;height:18px;flex:none}
+.hero{max-width:1180px;margin:0 auto;padding-block:44px 28px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:36px;align-items:center}
+@media (max-width:860px){.hero{grid-template-columns:minmax(0,1fr);padding-block:28px 16px}}
+.eyebrow{font-family:var(--display);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-size:15px}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(36px,5vw,54px);line-height:1.04;margin:6px 0 14px;text-wrap:balance}
+h2{font-family:var(--display);font-weight:700;font-size:32px;line-height:1.1;margin:0 0 6px;text-wrap:balance}
+h3{font-size:19px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.lead{font-size:19px;color:var(--muted)}
+.need{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+.need h3{font-family:var(--display);font-size:22px;margin-bottom:10px}
+.need ul{margin:0;padding-left:20px}
+.need li{margin:4px 0}
+.layout{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:230px minmax(0,1fr);gap:40px;padding-block:20px 60px}
+@media (max-width:960px){.layout{grid-template-columns:minmax(0,1fr)}nav.toc{display:none}}
+nav.toc{position:sticky;top:20px;align-self:start;font-size:15px}
+nav.toc b{display:block;font-family:var(--display);font-size:17px;margin:14px 0 4px}
+nav.toc a{display:block;color:var(--muted);text-decoration:none;padding:3px 0 3px 12px;border-left:2px solid var(--line)}
+nav.toc a:hover{color:var(--fg);border-left-color:var(--accent)}
+main{min-width:0}
+.part{margin-top:44px;padding-top:8px;border-top:2px solid var(--accent)}
+.part:first-child{margin-top:0}
+.part>.eyebrow{display:block;margin-top:14px}
+.step{display:grid;grid-template-columns:52px minmax(0,1fr);gap:18px;margin-top:34px;scroll-margin-top:16px}
+@media (max-width:600px){.step{grid-template-columns:minmax(0,1fr);gap:8px}}
+.num{width:46px;height:46px;border-radius:50%;background:var(--accent);color:var(--accent-fg);font-family:var(--display);font-weight:700;font-size:24px;display:grid;place-items:center}
+.step ul,.step ol{margin:0 0 12px;padding-left:22px;max-width:68ch}
+.step li{margin:3px 0}
+figure{margin:14px 0 6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px;overflow:hidden}
+figure img{display:block;width:100%;height:auto;border-radius:6px;border:1px solid var(--line)}
+figcaption{font-size:14px;color:var(--muted);padding:8px 4px 2px}
+figure a{display:block}
+@media (max-width:600px){figcaption::after{content:" Antippen vergrößert das Bild."}}
+.tip,.warn{border-radius:10px;padding:12px 16px;margin:12px 0;max-width:72ch;font-size:16px}
+.tip{background:var(--ok-soft)}
+.tip b{color:var(--ok)}
+.warn{background:var(--warn-soft)}
+.warn b{color:var(--warn)}
+.examples{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:18px}
+.ex{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:6px}
+.ex .tag{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.ex h3{font-family:var(--display);font-size:22px;margin:0}
+.ex .calc{font-family:var(--mono);font-size:14px;background:var(--bg);border-radius:8px;padding:10px 12px;line-height:1.7;overflow-x:auto}
+.ex .res{font-family:var(--display);font-weight:700;font-size:26px;font-variant-numeric:tabular-nums}
+.ex .res small{font-family:var(--body);font-size:14px;font-weight:500;color:var(--muted)}
+.ex p{font-size:15.5px;margin:0}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+.tbl{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:12px 0}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+tr:last-child td{border-bottom:none}
+.pill{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;white-space:nowrap;background:var(--bg);border:1px solid var(--line)}
+.pill.sent{background:var(--accent-soft);border-color:transparent}
+.pill.paid{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.pill.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+details{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:10px 0}
+summary{cursor:pointer;font-weight:600}
+details p{margin:8px 0 0}
+.final{margin-top:48px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:26px;display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.final h2{margin:0}
+footer{max-width:1180px;margin:0 auto;padding-block:0 32px;color:var(--muted);font-size:14px}
+.mono{font-family:var(--mono);font-size:14px}
+/* Ergänzungen für die Prüfer-Anleitung */
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:18px 0 6px;counter-reset:fl;padding:0;list-style:none}
+@media (max-width:860px){.flow{grid-template-columns:minmax(0,1fr)}}
+.flow li{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:15px;line-height:1.45;counter-increment:fl}
+.flow li::before{content:counter(fl);display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-family:var(--display);font-weight:700;margin-bottom:6px}
+.flow li.you{border:2px solid var(--accent)}
+.flow li.you::before{background:var(--accent);color:var(--accent-fg)}
+.flow b{display:block}
+.mail{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:14px 0 6px;max-width:72ch;overflow:hidden;font-size:15.5px}
+.mail .mh{background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px;font-size:14px;color:var(--muted);line-height:1.7}
+.mail .mh b{color:var(--fg)}
+.mail .mb{padding:14px 16px;white-space:pre-line;line-height:1.55}
+.phones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+@media (max-width:700px){.phones{grid-template-columns:minmax(0,1fr)}}
+.phones figure{margin:0}
+.who4 td:first-child{white-space:nowrap;font-weight:600}
+.bsp{margin-top:30px;scroll-margin-top:16px}
+.bsp h3{font-family:var(--display);font-size:24px;margin:0 0 4px}
+.bsp .tag{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.check{list-style:none;padding-left:0 !important}
+.check li{padding-left:28px;position:relative}
+.check li::before{content:"";position:absolute;left:2px;top:.35em;width:16px;height:16px;border:2px solid var(--ok);border-radius:4px}
+.calcline{font-family:var(--mono);font-size:14px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;line-height:1.7;max-width:72ch;overflow-x:auto}
+@media print{
+  @page{size:A4;margin:14mm 13mm}
+  body{font-size:11.5pt;background:#fff;color:#000}
+  .top .cta,nav.toc,.final .cta,.hero .cta,.noprint{display:none !important}
+  .layout{display:block;padding:0}
+  .hero{padding-block:10px 6px;display:block}
+  .need{margin-top:10px}
+  .part{margin-top:22px}
+  #pruefen,#beispiele,.bsp+.bsp{break-before:page}
+  .flow{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  .flow li{font-size:9.5pt;padding:8px 9px}
+  .step{grid-template-columns:40px minmax(0,1fr);gap:12px;margin-top:20px}
+  .num{width:34px;height:34px;font-size:18px}
+  h2,h3{break-after:avoid}
+  figure,.mail,.flow li,details,.tbl,.tip,.warn,.calcline,.check{break-inside:avoid}
+  figure{padding:6px}
+  figure img{max-height:105mm;width:auto;max-width:100%;margin:0 auto}
+  .phones figure img{max-height:110mm}
+  details{border:0;padding:0}
+  details>summary{list-style:none}
+  details>summary::-webkit-details-marker{display:none}
+  a{color:inherit;text-decoration:none}
+  @media (prefers-color-scheme:dark){:root{--bg:#f6f4f1;--surface:#fff;--fg:#1f1d1a;--muted:#6b645b;--line:#e3ddd4}}
+}
+</style>
+</head>
+<body>
+
+<header class="top gut"><div class="in">
+  <a class="brand" href="https://abrechnung.hbv-basketball.de/"><img src="hbv-logo.jpg" alt=""><span><b>HBV Abrechnung</b><small>Anleitung für Prüfpersonen</small></span></a>
+  <a class="cta small" href="https://abrechnung.hbv-basketball.de/">Zum Portal</a>
+</div></header>
+
+<div class="hero gut">
+  <div>
+    <div class="eyebrow">Hessischer Basketball Verband · Schiedsrichterwesen</div>
+    <h1>Schiedsrichter-Abrechnungen sachlich prüfen</h1>
+    <p class="lead">Die Geschäftsstelle leitet dir Abrechnungen aus deinem Bereich weiter. Du schaust dir Positionen und Belege an, setzt einen Haken und gibst frei. Die Abrechnung geht mit deinem Prüfvermerk zur Zahlung an die Geschäftsstelle zurück. Pro Abrechnung dauert das meist nur ein bis zwei Minuten.</p>
+    <p style="margin-top:22px" class="noprint"><a class="cta" href="https://abrechnung.hbv-basketball.de/">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      Zum Abrechnungsportal</a></p>
+    <p style="margin-top:10px;color:var(--muted)">Adresse: <a href="https://abrechnung.hbv-basketball.de/"><b>abrechnung.hbv-basketball.de</b></a></p>
+  </div>
+  <aside class="need">
+    <h3>Das brauchst du</h3>
+    <ul>
+      <li>Ein Konto im Portal mit <b>genau der E-Mail-Adresse</b>, die der Geschäftsstelle für dich vorliegt</li>
+      <li>Deine Unterlagen zu Ansetzungen, Lehrgängen oder Prüfungsspielen, um die Angaben abzugleichen</li>
+      <li>Computer, Tablet oder Smartphone mit Internetbrowser</li>
+    </ul>
+    <p style="margin:12px 0 0;font-size:15px;color:var(--muted)">Ein Profil mit Bankverbindung brauchst du nur, wenn du selbst etwas abrechnest.</p>
+  </aside>
+</div>
+
+<div class="layout gut">
+  <nav class="toc" aria-label="Inhalt">
+    <b>Überblick</b>
+    <a href="#ablauf">So läuft eine Prüfung</a>
+    <a href="#wer">Wer prüft was</a>
+    <b>Einmalig</b>
+    <a href="#konto">Konto anlegen</a>
+    <b>Prüfen</b>
+    <a href="#s1">1 · E-Mail „Bitte prüfen“</a>
+    <a href="#s2">2 · Liste „Zu prüfen“</a>
+    <a href="#s3">3 · Abrechnung öffnen</a>
+    <a href="#s4">4 · Belege ansehen</a>
+    <a href="#s5">5 · Freigeben</a>
+    <a href="#s6">6 · Oder beanstanden</a>
+    <a href="#s7">7 · Erledigt</a>
+    <a href="#handy">Am Smartphone</a>
+    <b>Beispiele</b>
+    <a href="#bsp-ausbildung">SR-Ausbildung</a>
+    <a href="#bsp-fortbildung">SR-Fortbildung</a>
+    <a href="#bsp-coaching">SR-Coaching</a>
+    <a href="#bsp-lsd">Prüfungsspiele LSD</a>
+    <b>Danach</b>
+    <a href="#vermerk">Prüfvermerk</a>
+    <a href="#fragen">Häufige Fragen</a>
+  </nav>
+
+  <main>
+    <section class="part first" id="ablauf">
+      <span class="eyebrow">Überblick</span>
+      <h2>So läuft eine Prüfung</h2>
+      <p>Die meisten Abrechnungen bearbeitet die Geschäftsstelle allein. Nur wenn eine fachliche Bestätigung nötig ist, zum Beispiel ob ein Coaching wirklich angesetzt war, leitet sie die Abrechnung an dich weiter.</p>
+      <ol class="flow">
+        <li><b>Einreichen</b>Schiedsrichter/in oder Referent/in reicht die Abrechnung im Portal ein.</li>
+        <li><b>Weiterleiten</b>Die Geschäftsstelle leitet sie an dich weiter, auf Wunsch mit einem Hinweis.</li>
+        <li class="you"><b>E-Mail an dich</b>Du bekommst „Bitte prüfen: Abrechnung …“ mit Link zum Portal.</li>
+        <li class="you"><b>Prüfen</b>Du gibst frei oder beanstandest mit kurzer Begründung.</li>
+        <li><b>Auszahlen</b>Die Geschäftsstelle bekommt dein Ergebnis per E-Mail und zahlt aus.</li>
+      </ol>
+      <div class="tip"><b>Gut zu wissen:</b> Die abrechnende Person sieht nicht, dass ihre Abrechnung bei dir liegt. Für sie steht weiterhin „versendet“. Fragen zu einer Abrechnung klärt die Geschäftsstelle.</div>
+    </section>
+
+    <section class="part" id="wer">
+      <span class="eyebrow">Zuständigkeit</span>
+      <h2>Wer prüft was</h2>
+      <p>Jede Prüfperson sieht nur die Abrechnungen, die die Geschäftsstelle ihr weitergeleitet hat. Fremde Abrechnungen, die Liste der Prüfpersonen und die Verwaltung bleiben verborgen.</p>
+      <div class="tbl"><table class="who4">
+        <thead><tr><th>Prüfperson</th><th>Bereich</th><th>Typische Positionen</th></tr></thead>
+        <tbody>
+          <tr><td>Vanessa Lara Korte</td><td>SR-Ausbildung</td><td>Unterrichtsstunden (A1, 25 € je UE à 45 Min.) und ganztägige Maßnahmen (A7) bei Anwärterlehrgängen, dazu Fahrtkosten</td></tr>
+          <tr><td>Daniel Bertram</td><td>SR-Fortbildung</td><td>Ganztägige Fortbildungen (A7: Leitung 250 €, Referent/in 200 € je Tag) oder einzelne Unterrichtsstunden (A1), dazu Fahrtkosten</td></tr>
+          <tr><td>Karsten Schröder</td><td>SR-Coaching</td><td>Coachings (A4a Bezirksebene 30 €, A4b überbezirklich ohne Video 35 €, A4c mit Video 50 € je Spiel), dazu Fahrtkosten</td></tr>
+          <tr><td>Arne Riester</td><td>Prüfungsspiele LSD</td><td>Prüfung zur SR-Lizenz (A3, 30 € je Prüfungsspiel), dazu Fahrt- und Parkkosten</td></tr>
+        </tbody></table></div>
+      <p style="font-size:15px;color:var(--muted)">Die Sätze rechnet das Portal automatisch nach den HBV-Honorarrichtlinien. PKW-Fahrten werden mit 0,30 € je gefahrenem Kilometer berechnet.</p>
+    </section>
+
+    <section class="part" id="konto">
+      <span class="eyebrow">Einmalig</span>
+      <h2>Konto anlegen</h2>
+      <p>Hast du schon ein Konto im Portal, zum Beispiel weil du selbst Schiedsrichter-Einsätze abrechnest, kannst du diesen Teil überspringen. Wichtig ist nur, dass es mit der richtigen E-Mail-Adresse angelegt ist.</p>
+      <div class="step">
+        <div class="num" aria-hidden="true">1</div>
+        <div>
+          <h3>Mit der richtigen Adresse registrieren</h3>
+          <p>Öffne <a href="https://abrechnung.hbv-basketball.de/">abrechnung.hbv-basketball.de</a> und klicke auf <b>Registrieren</b>. Gib <b>genau die E-Mail-Adresse</b> ein, an die die Geschäftsstelle die Mail „Bitte prüfen“ schickt. Über diese Adresse erkennt dich das Portal als Prüfperson.</p>
+          <figure><a href="anleitung/register.png" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"><img src="anleitung/register.png" width="1200" height="732" alt="Formular Registrieren mit E-Mail-Adresse, Passwort, Passwort wiederholen und Datenschutz-Haken" loading="lazy"></a><figcaption>Das Formular „Registrieren“ (Beispieldaten).</figcaption></figure>
+          <div class="warn"><b>Andere Adresse?</b> Mit einer anderen Adresse siehst du die weitergeleiteten Abrechnungen nicht. Möchtest du eine andere Adresse verwenden, sag der Geschäftsstelle Bescheid. Sie ändert dann deinen Eintrag.</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="num" aria-hidden="true">2</div>
+        <div>
+          <h3>E-Mail-Adresse bestätigen</h3>
+          <p>Du bekommst eine Bestätigungsmail von rechnungen@hbv-basketball.de. Klicke auf den Link darin. Danach meldest du dich mit E-Mail-Adresse und Passwort an.</p>
+          <p>Fragt das Portal nach deinem Profil, musst du es für das Prüfen nicht ausfüllen. Liegt eine Abrechnung bei dir, steht oben bzw. links der Menüpunkt <b>Zu prüfen</b>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="part" id="pruefen">
+      <span class="eyebrow">Schritt für Schritt</span>
+      <h2>Eine Abrechnung prüfen</h2>
+      <p>Beispiel aus dem SR-Coaching: Die Geschäftsstelle hat die Abrechnung von Felix Braun über zwei Coachings im November an die zuständige Prüfperson weitergeleitet, in den Bildern „Kai Probe“. Alle Namen in den Bildern sind erfundene Beispieldaten.</p>
+
+      <div class="step" id="s1">
+        <div class="num" aria-hidden="true">1</div>
+        <div>
+          <h3>Die E-Mail „Bitte prüfen“</h3>
+          <p>Sobald die Geschäftsstelle eine Abrechnung an dich weiterleitet, bekommst du diese E-Mail. Eine automatische Erinnerung gibt es nicht. Wenn es eilt, meldet sich die Geschäftsstelle bei dir.</p>
+          <div class="mail" role="figure" aria-label="Beispiel der E-Mail Bitte prüfen">
+            <div class="mh"><b>Betreff:</b> Bitte prüfen: Abrechnung 2026-0153 – Braun, Felix<br><b>Von:</b> rechnungen@hbv-basketball.de</div>
+            <div class="mb">Hallo Kai Probe,
+
+die Geschäftsstelle bittet dich, die folgende Abrechnung sachlich zu prüfen:
+
+Abrechnung: 2026-0153
+Von: Braun, Felix
+Abrechnung für: HBV
+Anlass: SR-Coaching Oberliga und Landesliga, November
+Zeitraum: 22.11.2026 bis 30.11.2026
+Betrag: 232,00 €
+
+Hinweis der Geschäftsstelle: Bitte Ansetzung und Video-Coaching am 30.11. bestätigen.
+
+So geht es:
+1. Melde dich im Abrechnungsportal an: https://abrechnung.hbv-basketball.de/
+2. Öffne „Zu prüfen“. Dort findest du die Abrechnung mit allen Belegen.
+3. Setze den Haken „Sachlich richtig“ und gib die Abrechnung frei, oder beanstande sie mit einer kurzen Begründung.
+…</div>
+          </div>
+          <p style="font-size:15px;color:var(--muted)">So sieht die E-Mail aus (Beispieldaten). Antwortest du darauf, geht deine Antwort an die Geschäftsstelle.</p>
+        </div>
+      </div>
+
+      <div class="step" id="s2">
+        <div class="num" aria-hidden="true">2</div>
+        <div>
+          <h3>Anmelden und „Zu prüfen“ öffnen</h3>
+          <p>Nach der Anmeldung landest du direkt auf <b>Zu prüfen</b>. Die Zahl in Klammern zeigt, wie viele Abrechnungen offen bei dir liegen. Für jede Abrechnung siehst du Nummer, Datum, Person, Anlass, Betrag und den Hinweis der Geschäftsstelle.</p>
+          <figure><a href="anleitung/pruefer_liste.png" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"><img src="anleitung/pruefer_liste.png" width="2400" height="1720" alt="Seite Zu prüfen mit zwei offenen Coaching-Abrechnungen und einer erledigten Abrechnung" loading="lazy"></a><figcaption>Zwei Coaching-Abrechnungen sind offen, eine ist schon erledigt.</figcaption></figure>
+        </div>
+      </div>
+
+      <div class="step" id="s3">
+        <div class="num" aria-hidden="true">3</div>
+        <div>
+          <h3>Abrechnung öffnen</h3>
+          <p>Klicke auf <b>Prüfen</b>. Oben steht der Hinweis der Geschäftsstelle, darunter alle Positionen mit Datum, Beschreibung, Berechnung und Betrag.</p>
+          <figure><a href="anleitung/pruefer_dialog.png" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"><img src="anleitung/pruefer_dialog.png" width="1800" height="1734" alt="Prüfdialog der Abrechnung 2026-0153 mit vier Positionen, Summe 232 Euro, Bemerkungsfeld und den Buttons Beanstanden und Freigeben" loading="lazy"></a><figcaption>Zwei Coachings (35 € ohne Video, 50 € mit Video) und die beiden Fahrten: 232,00 €.</figcaption></figure>
+          <p>Gleiche die Angaben mit deinen Unterlagen ab:</p>
+          <ul class="check">
+            <li>Hat der Einsatz an diesem Tag so stattgefunden?</li>
+            <li>Stimmen Leistung und Stufe, zum Beispiel Coaching mit oder ohne Video?</li>
+            <li>Passt die Anzahl (Spiele, Unterrichtsstunden, Tage)?</li>
+            <li>Sind Start, Ziel und Kilometer plausibel?</li>
+          </ul>
+          <div class="tip"><b>Rechnen musst du nicht:</b> Die Beträge berechnet das Portal aus den gültigen Sätzen. Du bestätigst, dass die Angaben <i>sachlich</i> stimmen.</div>
+        </div>
+      </div>
+
+      <div class="step" id="s4">
+        <div class="num" aria-hidden="true">4</div>
+        <div>
+          <h3>Belege ansehen</h3>
+          <p>Mit <b>PDF mit allen Belegen ansehen</b> öffnest du die vollständige Abrechnung als PDF, mit allen hochgeladenen Belegen wie Parkscheinen oder Bahntickets. Hat eine Position Belege, steht in der Liste ein grünes Feld „Beleg(e)“.</p>
+          <p>Die Bankverbindung der abrechnenden Person ist in deiner Ansicht gekürzt. Für die Prüfung brauchst du sie nicht.</p>
+        </div>
+      </div>
+
+      <div class="step" id="s5">
+        <div class="num" aria-hidden="true">5</div>
+        <div>
+          <h3>Freigeben</h3>
+          <p>Stimmt alles, setze den Haken <b>Sachlich richtig</b>. Erst dann lässt sich <b>Freigeben und zurück an die Geschäftsstelle</b> anklicken. Eine Bemerkung ist freiwillig, hilft der Geschäftsstelle aber, zum Beispiel „Ansetzung bestätigt“.</p>
+          <figure><a href="anleitung/pruefer_freigeben.png" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"><img src="anleitung/pruefer_freigeben.png" width="1800" height="1734" alt="Prüfdialog mit ausgefüllter Bemerkung, gesetztem Haken Sachlich richtig und aktivem Button Freigeben" loading="lazy"></a><figcaption>Haken gesetzt, Bemerkung eingetragen: Jetzt ist „Freigeben“ aktiv.</figcaption></figure>
+          <p>Nach dem Klick erstellt das Portal die PDF mit deinem Prüfvermerk und schickt sie an die Geschäftsstelle. Das dauert ein paar Sekunden.</p>
+        </div>
+      </div>
+
+      <div class="step" id="s6">
+        <div class="num" aria-hidden="true">6</div>
+        <div>
+          <h3>Oder beanstanden</h3>
+          <p>Stimmt etwas nicht, schreibe kurz in das Feld <b>Bemerkung</b>, was nicht passt, und klicke auf <b>Beanstanden</b>. Ohne Begründung geht das nicht. Den Haken setzt du dabei nicht.</p>
+          <figure><a href="anleitung/pruefer_beanstanden.png" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"><img src="anleitung/pruefer_beanstanden.png" width="1800" height="1278" alt="Prüfdialog der Abrechnung 2026-0156 mit Begründung im Bemerkungsfeld vor dem Klick auf Beanstanden" loading="lazy"></a><figcaption>Beispiel: Das Spiel war nicht als Coaching angesetzt.</figcaption></figure>
+          <p>Die Geschäftsstelle bekommt deine Begründung per E-Mail und klärt den Fall mit der abrechnenden Person. Wird die Abrechnung korrigiert, kann sie dir erneut zur Prüfung geschickt werden. Du bekommst dann wieder eine E-Mail.</p>
+        </div>
+      </div>
+
+      <div class="step" id="s7">
+        <div class="num" aria-hidden="true">7</div>
+        <div>
+          <h3>Erledigt</h3>
+          <p>Nach deiner Entscheidung steht die Abrechnung unter <b>Erledigt</b>, mit Ergebnis, Zeitpunkt und deiner Bemerkung. Über <b>PDF</b> kannst du sie jederzeit wieder ansehen. Ändern lässt sich eine Entscheidung nicht mehr. Hast du dich vertan, schreib der Geschäftsstelle.</p>
+          <figure><a href="anleitung/pruefer_erledigt.png" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"><img src="anleitung/pruefer_erledigt.png" width="2400" height="1720" alt="Seite Zu prüfen ohne offene Abrechnungen und mit drei erledigten: eine beanstandet, zwei freigegeben" loading="lazy"></a><figcaption>Nichts mehr offen: eine Abrechnung beanstandet, zwei freigegeben.</figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="part" id="handy">
+      <span class="eyebrow">Unterwegs</span>
+      <h2>Am Smartphone prüfen</h2>
+      <p>Auf dem Smartphone funktioniert alles genauso. Die Abrechnungen erscheinen als Karten untereinander, im Prüfdialog stehen Datum und Berechnung direkt unter jeder Position. Die Buttons zum Freigeben und Beanstanden findest du ganz unten.</p>
+      <div class="phones">
+        <figure><a href="anleitung/pruefer_handy.png" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"><img src="anleitung/pruefer_handy.png" width="1170" height="1992" alt="Smartphone: Liste Zu prüfen mit einer Abrechnung als Karte" loading="lazy"></a><figcaption>Liste „Zu prüfen“</figcaption></figure>
+        <figure><a href="anleitung/pruefer_handy_dialog.png" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"><img src="anleitung/pruefer_handy_dialog.png" width="1170" height="1992" alt="Smartphone: oberer Teil des Prüfdialogs mit Hinweis und Positionen" loading="lazy"></a><figcaption>Hinweis und Positionen</figcaption></figure>
+        <figure><a href="anleitung/pruefer_handy_dialog2.png" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"><img src="anleitung/pruefer_handy_dialog2.png" width="1170" height="1992" alt="Smartphone: unterer Teil des Prüfdialogs mit Summe, Bemerkung, Haken und Buttons" loading="lazy"></a><figcaption>Bemerkung, Haken und Buttons</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="part" id="beispiele">
+      <span class="eyebrow">Beispiele</span>
+      <h2>Beispiele aus den vier Bereichen</h2>
+      <p>So sehen typische Abrechnungen aus, die dir weitergeleitet werden. Die Prüfpunkte sind Vorschläge. Was du im Einzelfall bestätigst, entscheidest du mit deinen Unterlagen.</p>
+
+      <article class="bsp" id="bsp-ausbildung">
+        <span class="tag">SR-Ausbildung · Vanessa Lara Korte</span>
+        <h3>Referent beim Anwärterlehrgang</h3>
+        <p>Jonas Wagner hat am zweiten Theorietag des Anwärterlehrgangs 6 Unterrichtsstunden gehalten und ist mit dem eigenen Auto von Marburg nach Gießen gefahren.</p>
+        <div class="calcline">6 UE × 25,00 € = 150,00 €<br>64 km × 0,30 € = 19,20 €<br><b>Summe 169,20 €</b></div>
+        <figure><a href="anleitung/pruefer_bsp_ausbildung.png" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"><img src="anleitung/pruefer_bsp_ausbildung.png" width="1800" height="1394" alt="Prüfdialog der Abrechnung 2026-0151: 6 Unterrichtsstunden und PKW-Fahrt, Summe 169,20 Euro" loading="lazy"></a><figcaption>Abrechnung 2026-0151 im Prüfdialog.</figcaption></figure>
+        <ul class="check">
+          <li>War die Person für diesen Lehrgangstag als Referent/in eingeteilt?</li>
+          <li>Passt die Zahl der Unterrichtsstunden (je 45 Minuten) zum Stundenplan?</li>
+          <li>Wurde ein ganzer Tag nicht zusätzlich als ganztägige Maßnahme (A7) abgerechnet?</li>
+        </ul>
+      </article>
+
+      <article class="bsp" id="bsp-fortbildung">
+        <span class="tag">SR-Fortbildung · Daniel Bertram</span>
+        <h3>Referentin bei der Bezirksfortbildung</h3>
+        <p>Mia Hoffmann war Referentin bei einer ganztägigen Bezirksfortbildung in Frankfurt und ist mit dem Auto aus Darmstadt angereist.</p>
+        <div class="calcline">1 Tag × 200,00 € (Referent/in, ganztägig) = 200,00 €<br>72 km × 0,30 € = 21,60 €<br><b>Summe 221,60 €</b></div>
+        <figure><a href="anleitung/pruefer_bsp_fortbildung.png" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"><img src="anleitung/pruefer_bsp_fortbildung.png" width="1800" height="1394" alt="Prüfdialog der Abrechnung 2026-0148: ganztägige Maßnahme als Referentin und PKW-Fahrt, Summe 221,60 Euro" loading="lazy"></a><figcaption>Abrechnung 2026-0148 mit dem Hinweis der Geschäftsstelle.</figcaption></figure>
+        <ul class="check">
+          <li>War die Fortbildung wirklich ganztägig? Sonst gilt der Satz je Unterrichtsstunde (A1).</li>
+          <li>Stimmt die Rolle? Leitung 250 €, Referent/in 200 € je Tag.</li>
+        </ul>
+      </article>
+
+      <article class="bsp" id="bsp-coaching">
+        <span class="tag">SR-Coaching · Karsten Schröder</span>
+        <h3>Zwei Coachings, eines mit Video</h3>
+        <p>Felix Braun hat ein Oberliga-Spiel ohne Video und ein Landesliga-Spiel mit Video gecoacht. Diese Abrechnung ist oben in den Schritten 3 bis 5 abgebildet.</p>
+        <div class="calcline">1 Spiel × 35,00 € (überbezirklich ohne Video) = 35,00 €<br>1 Spiel × 50,00 € (überbezirklich mit Video) = 50,00 €<br>260 km + 230 km × 0,30 € = 147,00 €<br><b>Summe 232,00 €</b></div>
+        <ul class="check">
+          <li>Waren beide Coachings so angesetzt?</li>
+          <li>Stimmt die Stufe: Bezirksebene 30 €, überbezirklich ohne Video 35 €, mit Video 50 €?</li>
+          <li>Liegt bei „mit Video“ die Videoauswertung vor?</li>
+        </ul>
+      </article>
+
+      <article class="bsp" id="bsp-lsd">
+        <span class="tag">Prüfungsspiele LSD · Arne Riester</span>
+        <h3>Zwei Prüfungsspiele an einem Tag</h3>
+        <p>Tim Becker hat in Kassel zwei Prüfungsspiele abgenommen, ist aus Baunatal angereist und hat im Parkhaus 3,00 € bezahlt. Den Parkschein hat er als Foto hochgeladen.</p>
+        <div class="calcline">2 Prüfungsspiele × 30,00 € = 60,00 €<br>28 km × 0,30 € = 8,40 €<br>Parken laut Beleg = 3,00 €<br><b>Summe 71,40 €</b></div>
+        <figure><a href="anleitung/pruefer_bsp_pruefungsspiele.png" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"><img src="anleitung/pruefer_bsp_pruefungsspiele.png" width="1800" height="1450" alt="Prüfdialog der Abrechnung 2026-0150: zwei Prüfungsspiele, PKW-Fahrt und Parken mit einem Beleg, Summe 71,40 Euro" loading="lazy"></a><figcaption>Abrechnung 2026-0150. Das grüne Feld zeigt den hochgeladenen Parkschein an.</figcaption></figure>
+        <ul class="check">
+          <li>Waren die Prüfungsspiele so angesetzt, und stimmt ihre Zahl?</li>
+          <li>Passt der Parkschein zu Ort und Datum? Er steht in der PDF auf den letzten Seiten.</li>
+        </ul>
+      </article>
+    </section>
+
+    <section class="part" id="vermerk">
+      <span class="eyebrow">Danach</span>
+      <h2>Was mit deiner Freigabe passiert</h2>
+      <p>Die Geschäftsstelle bekommt eine E-Mail „Geprüft: Abrechnung …“ mit der PDF im Anhang. Ganz oben und im Abschnitt <b>Prüfvermerk</b> steht, wer wann geprüft und freigegeben hat, zusammen mit deiner Bemerkung. Danach zahlt die Geschäftsstelle aus.</p>
+      <figure><a href="anleitung/pruefer_pdf_vermerk.png" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"><img src="anleitung/pruefer_pdf_vermerk.png" width="1158" height="1638" alt="Erste Seite der Abrechnungs-PDF mit der Zeile sachlich geprüft und freigegeben und dem Prüfvermerk am Ende" loading="lazy"></a><figcaption>PDF mit Prüfvermerk: oben „sachlich geprüft und freigegeben von …“, unten der vollständige Vermerk.</figcaption></figure>
+      <p>Die abrechnende Person bekommt diese PDF nicht. Ihre Unterlagen bleiben ohne Prüfvermerk.</p>
+    </section>
+
+    <section class="part" id="fragen">
+      <span class="eyebrow">Hilfe</span>
+      <h2>Häufige Fragen</h2>
+      <details><summary>Ich sehe den Menüpunkt „Zu prüfen“ nicht.</summary>
+        <p>Er erscheint, sobald dir die erste Abrechnung weitergeleitet wurde. Fehlt er trotz E-Mail „Bitte prüfen“, bist du wahrscheinlich mit einer anderen E-Mail-Adresse angemeldet. Die richtige Adresse steht am Ende der E-Mail. Melde dich ab und mit dieser Adresse wieder an, oder registriere dich mit ihr.</p></details>
+      <details><summary>Kann ich Beträge oder Positionen ändern?</summary>
+        <p>Nein. Prüfpersonen können nur freigeben oder beanstanden. Korrekturen nimmt die Geschäftsstelle vor. Schreib in die Beanstandung, was geändert werden muss.</p></details>
+      <details><summary>Ich habe versehentlich freigegeben oder beanstandet.</summary>
+        <p>Eine Entscheidung lässt sich im Portal nicht zurücknehmen. Schreib kurz an rechnungen@hbv-basketball.de. Die Geschäftsstelle kann die Abrechnung erneut an dich weiterleiten.</p></details>
+      <details><summary>Wer liest meine Bemerkung?</summary>
+        <p>Die Geschäftsstelle. Bei einer Freigabe steht sie außerdem im Prüfvermerk der PDF, die an das Rechnungspostfach geht. Die abrechnende Person sieht sie im Portal nicht.</p></details>
+      <details><summary>Warum ist die IBAN in der PDF gekürzt?</summary>
+        <p>Aus Datenschutzgründen. Für die sachliche Prüfung ist die Bankverbindung nicht nötig. Die Geschäftsstelle sieht sie vollständig.</p></details>
+      <details><summary>Eine Abrechnung ist aus meiner Liste verschwunden.</summary>
+        <p>Die Geschäftsstelle hat die Prüfung zurückgeholt, zum Beispiel um sie einer anderen Person zu geben oder weil sich der Fall erledigt hat. Du musst nichts tun.</p></details>
+      <details><summary>Bekomme ich eine Erinnerung, wenn ich etwas übersehe?</summary>
+        <p>Nicht automatisch. Die Geschäftsstelle kann dir bei Bedarf eine Erinnerungsmail schicken. Schau am besten bei jeder E-Mail „Bitte prüfen“ zeitnah ins Portal.</p></details>
+      <details><summary>Ich rechne selbst auch ab. Prüfe ich dann meine eigene Abrechnung?</summary>
+        <p>Nein. Eigene Abrechnungen kann das Portal dir nicht zur Prüfung zuweisen. Deine eigenen Abrechnungen findest du wie gewohnt unter „Meine Abrechnungen“.</p></details>
+      <details><summary>Ich habe mein Passwort vergessen.</summary>
+        <p>Auf der Anmeldeseite auf „Passwort vergessen“ klicken und die E-Mail-Adresse eingeben. Über den Link in der E-Mail legst du ein neues Passwort fest.</p></details>
+    </section>
+
+    <div class="final">
+      <div><h2>Fragen?</h2><p style="margin:0">Geschäftsstelle: <a href="mailto:rechnungen@hbv-basketball.de">rechnungen@hbv-basketball.de</a> · <a href="anleitung.html">Anleitung für Abrechnende</a></p></div>
+      <a class="cta" href="https://abrechnung.hbv-basketball.de/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        Zum Abrechnungsportal</a>
+    </div>
+  </main>
+</div>
+
+<script>/* Beim Drucken alle Antworten aufklappen */addEventListener('beforeprint',()=>document.querySelectorAll('details').forEach(d=>d.open=true));</script>
+<footer class="gut">Hessischer Basketball Verband e. V. · Die Bildschirmfotos und Beispiele zeigen erfundene Beispieldaten.</footer>
+</body>
+</html>
