@@ -630,7 +630,8 @@ const CFG=window.HBV_CONFIG||{};
 const BUCKET='belege';
 const START_HASH=location.hash||'';
 const sb=(window.supabase&&CFG.supabaseUrl&&CFG.supabaseAnonKey)?window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
-const DEFAULT_SETTINGS={recipient:'rechnungen@hbv-basketball.de',hbvBank:'',tourstops:[],gegenkonto:'33100',berater:'',mandant:'',skl:5};
+const ZF_TAXNOTE_DEFAULT='Nicht umsatzsteuerbar: Erstattung von Auslagen und Aufwandsentschädigung für ehrenamtliche Tätigkeit im HBV, keine unternehmerische Leistung.';
+const DEFAULT_SETTINGS={recipient:'rechnungen@hbv-basketball.de',hbvBank:'',zugferd:false,zfName:'Hessischer Basketball Verband e. V.',zfStrasse:'',zfPlz:'',zfOrt:'',zfTaxNote:ZF_TAXNOTE_DEFAULT,tourstops:[],gegenkonto:'33100',berater:'',mandant:'',skl:5};
 const PROFILE_DEFAULT={vorname:'',nachname:'',strasse:'',hausnr:'',plz:'',ort:'',telefon:'',kontoinhaber:'',iban:'',bic:'',bezirk:'',funktionen:[],lizenz:'',srlizenz:''};
 let state={users:[],claims:[],reviews:[],reviewsReady:false,pruefer:[],rates:RATE_SEED.map(r=>({...r})),accounts:KONTEN_SEED.map(k=>({...k})),specials:[],settings:{...DEFAULT_SETTINGS},session:{userId:null,route:'login'}};
 let ui={busy:null,del:null,fwd:null,rev:null,paidConfirm:null,sEdit:null,editor:null,pdf:null,detail:null,dx:null,confirmDiscard:false,rateEdit:null,filter:{status:'',fuer:'',q:''},regMsg:null,okMsg:null,sendResult:null};
@@ -1174,6 +1175,16 @@ function aSettings(){const s=state.settings;
     <label class="fld"><span>Bezirke</span><input id="s_bez" value="${esc(BEZIRKE.join(', '))}" disabled></label>
     <label class="fld"><span>Frist Maßnahmen</span><input id="s_f1" value="6 Wochen (§ 10 Abs. 3 FO), nur Warnung" disabled></label>
     <label class="fld"><span>Frist Auslagen</span><input id="s_f2" value="quartalsweise (§ 12 Abs. 2 FO), nur Warnung" disabled></label></div></section>
+  <section class="card stack"><div><h2 style="margin:0">E-Rechnung (ZUGFeRD)</h2>
+    <p class="muted" style="margin:4px 0 0">Eingereichte Abrechnungen mit Auszahlungsbetrag werden dann als E-Rechnung nach EN 16931 erzeugt: ein Archiv-PDF (PDF/A-3), in dem die Rechnungsdaten als Datei factur-x.xml stecken. DATEV und andere Buchhaltungsprogramme lesen diese Daten automatisch. Absender ist die abrechnende Person, Empfänger der HBV. Die Konten stehen je Position als Kontierungshinweis in den Daten. PDF-Belege werden dabei als Bild eingebunden.</p></div>
+    <label class="chk"><input type="checkbox" id="s_zf" name="zugferd" ${s.zugferd?'checked':''}><span>Abrechnungen als E-Rechnung (ZUGFeRD / Factur-X, EN 16931) erzeugen</span></label>
+    <div class="grid">
+      <label class="fld"><span>Empfänger: Name</span><input id="s_zf_name" name="zfName" value="${esc(s.zfName||'')}"></label>
+      <label class="fld"><span>Straße und Hausnummer</span><input id="s_zf_str" name="zfStrasse" value="${esc(s.zfStrasse||'')}"></label>
+      <label class="fld"><span>PLZ</span><input id="s_zf_plz" name="zfPlz" value="${esc(s.zfPlz||'')}" inputmode="numeric"></label>
+      <label class="fld"><span>Ort</span><input id="s_zf_ort" name="zfOrt" value="${esc(s.zfOrt||'')}"></label>
+      <label class="fld wide"><span>Steuerhinweis in der E-Rechnung</span><textarea id="s_zf_tax" name="zfTaxNote" rows="2">${esc(s.zfTaxNote||ZF_TAXNOTE_DEFAULT)}</textarea><small class="muted">Die Positionen werden als „nicht umsatzsteuerbar“ (Kategorie O) gekennzeichnet. Bitte den Wortlaut mit dem Steuerbüro abstimmen.</small></label></div>
+  </section>
   <section class="card stack"><div><h2 style="margin:0">Prüfpersonen</h2>
     <p class="muted" style="margin:4px 0 0">An diese Personen können einzelne Abrechnungen zur sachlichen Prüfung weitergeleitet werden. Sie melden sich mit der hier eingetragenen E-Mail-Adresse im Portal an und sehen dann nur die Abrechnungen, die an sie weitergeleitet wurden. Zum Entfernen einer Person die Zeile leeren. Die Liste kann nur die Geschäftsstelle sehen.</p></div>
     ${state.reviewsReady?'':'<div class="msg warn">Die Datenbank ist für die Prüfungsebene noch nicht vorbereitet. Prüfpersonen lassen sich erst nach dem Skript aus EINRICHTUNG.md, Abschnitt 7, speichern.</div>'}
@@ -1284,15 +1295,23 @@ async function fetchReceipt(r){const{data,error}=await sb.storage.from(BUCKET).d
 /* opt.pruef === false: ohne Prüfvermerk (für alles, was an die abrechnende Person geht)
    opt.maskBank: IBAN gekürzt (Vorschau für Prüfpersonen, die die Bankverbindung nicht brauchen) */
 async function buildPdf(c,opt={}){
+  if(zfWanted(c,opt)){try{return await buildPdfDoc(c,opt,await zfLoad())}catch(e){console.warn('E-Rechnung (ZUGFeRD) nicht möglich, normales PDF wird erstellt:',e)}}
+  return await buildPdfDoc(c,opt,null)}
+async function buildPdfDoc(c,opt,zfa){
   const{PDFDocument,StandardFonts,rgb,degrees}=PDFLib;
   const rv=opt.pruef===false||c.status==='entwurf'?[]:reviewsOf(c).filter(r=>r.status!=='zurueckgezogen'),rvCur=rv[rv.length-1]||null;
   const u=ownerOf(c),draft=c.status==='entwurf',p=draft?{...u.profile,email:u.email}:(c.snapshot||{...u.profile,email:u.email});
   const items=c.items.map((it,i)=>{const k=it.kontoFinal||itemKonto(it,c,u);if(draft){const ev=evalItem(it,ctxFor(c,u,it.id));return{...it,amount:ev.amount,detail:ev.detail,n:i+1,kontoR:k}}return{...it,n:i+1,kontoR:k}});
   const total=items.reduce((a,i)=>a+i.amount,0),nr=draft?'Entwurf':c.nr,corr=!!(c.log&&c.log.length);
-  const doc=await PDFDocument.create();doc.setTitle(pdfSafe(`Abrechnung ${nr}`));doc.setAuthor('HBV-Abrechnungsportal');doc.setCreator('HBV-Abrechnungsportal');
-  const F=await doc.embedFont(StandardFonts.Helvetica),B=await doc.embedFont(StandardFonts.HelveticaBold),IT=await doc.embedFont(StandardFonts.HelveticaOblique);
+  /* E-Rechnung nur für eingereichte Abrechnungen mit Auszahlungsbetrag; Schriften eingebettet, Bilder in RGB (PDF/A-3) */
+  const zf=!!zfa&&!draft&&!!c.nr&&total>0.005;
+  const doc=await PDFDocument.create(zf?{updateMetadata:false}:{});doc.setTitle(pdfSafe(`Abrechnung ${nr}`));doc.setAuthor('HBV-Abrechnungsportal');doc.setCreator('HBV-Abrechnungsportal');
+  if(zf)doc.registerFontkit(window.fontkit);
+  const F=zf?await doc.embedFont(zfa.reg,{subset:true}):await doc.embedFont(StandardFonts.Helvetica),
+    B=zf?await doc.embedFont(zfa.bold,{subset:true}):await doc.embedFont(StandardFonts.HelveticaBold),
+    IT=zf?await doc.embedFont(zfa.ital,{subset:true}):await doc.embedFont(StandardFonts.HelveticaOblique);
   const INK=rgb(.1,.1,.1),MUT=rgb(.4,.4,.4),LINE=rgb(.82,.82,.82),ACC=rgb(.85,.4,.04),WHITE=rgb(1,1,1);
-  let logo=null;try{logo=await doc.embedJpg(await (await fetch(LOGO)).arrayBuffer())}catch(e){}
+  let logo=null;try{const lb=await (await fetch(LOGO)).arrayBuffer();logo=await doc.embedJpg(zf?await imageToJpeg(new Blob([lb]),400):lb)}catch(e){}
   const W=595.28,H=841.89,M=46,CW=W-2*M,own=[];let pg,y;
   const tw=(t,f,z)=>f.widthOfTextAtSize(pdfSafe(t),z);
   function wrap(t,f,z,max){const out=[];for(const para of pdfSafe(t).split('\n')){let line='';for(const w of para.split(' ')){const cand=line?line+' '+w:w;
@@ -1362,6 +1381,7 @@ async function buildPdf(c,opt={}){
       const ws=lines.flatMap(([t,f,col])=>wrap(t,f,8.5,CW).map(w=>[w,f,col]));need(ws.length*11+6,false);for(const [w,f,col] of ws){txt(w,M,y,8.5,f,col);y-=11}y-=5}}
   const rec=items.flatMap(i=>i.receipts.map(r=>({r,n:i.n})));
   if(rec.length){y-=8;need(24,false);for(const w of wrap(`Belege: ${rec.length} Datei(en), ab Seite ${own.length+1} angehängt.`,F,8.5,CW)){txt(w,M,y,8.5,F,MUT);y-=11}}
+  if(zf){y-=6;need(24,false);for(const w of wrap('E-Rechnung nach EN 16931 (ZUGFeRD / Factur-X): Die Rechnungsdaten sind als Datei factur-x.xml in diese PDF eingebettet.',F,8.5,CW)){txt(w,M,y,8.5,F,MUT);y-=11}}
   const ownCount=own.length;
   async function imagePage(jpeg,label){const img=await doc.embedJpg(jpeg);const pp=doc.addPage([W,H]);
     pp.drawText(pdfSafe(label),{x:M,y:H-M+10,size:8,font:B,color:MUT});
@@ -1372,14 +1392,93 @@ async function buildPdf(c,opt={}){
   for(const{r,n}of rec){const label=`Abrechnung ${nr} · Beleg zu Position ${n}: ${r.name}`;let bytes;
     try{bytes=await fetchReceipt(r)}catch(e){notePage(label,'Der Beleg konnte nicht geladen werden: '+errText(e));continue}
     if(r.type==='application/pdf'){let ok=false;
+      if(zf){const imgs=await pdfToJpegs(bytes);for(const jb of imgs)await imagePage(jb,label);if(!imgs.length)notePage(label,'Diese PDF-Datei ließ sich nicht einbinden.');continue}
       try{const srcDoc=await PDFDocument.load(bytes,{ignoreEncryption:true});const cp=await doc.copyPages(srcDoc,srcDoc.getPageIndices());for(const pp of cp){doc.addPage(pp);stamp(pp,label)}ok=true}catch(e){console.warn(e)}
       if(!ok){const imgs=await pdfToJpegs(bytes);for(const jb of imgs)await imagePage(jb,label);if(!imgs.length)notePage(label,'Diese PDF-Datei ließ sich nicht einbinden.')}}
+    else if(zf){try{await imagePage(await imageToJpeg(new Blob([bytes])),label)}catch(e2){notePage(label,'Dieses Bild ließ sich nicht einbinden.')}}
     else{try{await imagePage(bytes,label)}catch(e){try{await imagePage(await imageToJpeg(new Blob([bytes])),label)}catch(e2){notePage(label,'Dieses Bild ließ sich nicht einbinden.')}}}}
   const all=doc.getPages();all.forEach((pp,i)=>{const{width}=pp.getSize();
     if(i<ownCount){pp.drawLine({start:{x:M,y:M-4},end:{x:W-M,y:M-4},thickness:.5,color:LINE});pp.drawText(pdfSafe('Erstellt mit dem HBV-Abrechnungsportal · Grundlage: HBV-Finanzordnung und HBV-Honorarrichtlinien'),{x:M,y:M-16,size:7,font:F,color:MUT})}
     const t=`Seite ${i+1} von ${all.length}`;pp.drawText(t,{x:width-M-F.widthOfTextAtSize(t,7),y:i<ownCount?M-16:10,size:7,font:F,color:MUT})});
+  if(zf)zfFinish(doc,zfa,zfXml(c,p,items,total),`Abrechnung ${nr}`);
   return await doc.save();
 }
+
+/* ----- E-Rechnung: ZUGFeRD 2 / Factur-X, Profil EN 16931 (CII-XML in PDF/A-3) -----
+   Absender (Verkäufer) ist die abrechnende Person, Empfänger (Käufer) der HBV. Die Positionen sind nicht umsatzsteuerbar (Kategorie O).
+   Konto je Position als Kontierungshinweis des Käufers (BT-133), Konto der Abrechnung als BT-19. */
+const zfWanted=(c,opt)=>!!state.settings.zugferd&&c.status!=='entwurf'&&!!c.nr&&!opt.maskBank;
+let zfCache=null;
+async function zfLoad(){if(zfCache)return zfCache;
+  if(!window.fontkit)await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='vendor/fontkit.umd.min.js';sc.onload=res;sc.onerror=()=>rej(new Error('fontkit nicht geladen'));document.head.appendChild(sc)});
+  const get=async f=>{const r=await fetch('vendor/'+f);if(!r.ok)throw new Error(f+' nicht geladen');return new Uint8Array(await r.arrayBuffer())};
+  const [reg,bold,ital,icc]=await Promise.all(['fonts/LiberationSans-Regular.ttf','fonts/LiberationSans-Bold.ttf','fonts/LiberationSans-Italic.ttf','sRGB.icc'].map(get));
+  return zfCache={reg,bold,ital,icc}}
+const xe=v=>String(v??'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'');
+const zfAmt=n=>(Math.round((n+Number.EPSILON)*100)/100).toFixed(2);
+const zfDate=s=>`<udt:DateTimeString format="102">${String(s).slice(0,10).replace(/-/g,'')}</udt:DateTimeString>`;
+const zfIsDate=s=>/^\d{4}-\d{2}-\d{2}/.test(String(s||''));
+function zfXml(c,p,items,total){const S=state.settings,iban=ibanClean(p.iban||'');
+  const addr=(street,plz,ort)=>`<ram:PostalTradeAddress>${plz?`<ram:PostcodeCode>${xe(plz)}</ram:PostcodeCode>`:''}${street?`<ram:LineOne>${xe(street)}</ram:LineOne>`:''}${ort?`<ram:CityName>${xe(ort)}</ram:CityName>`:''}<ram:CountryID>DE</ram:CountryID></ram:PostalTradeAddress>`;
+  const period=(a,b)=>zfIsDate(a)?`<ram:BillingSpecifiedPeriod><ram:StartDateTime>${zfDate(a)}</ram:StartDateTime><ram:EndDateTime>${zfDate(zfIsDate(b)&&b>=a?b:a)}</ram:EndDateTime></ram:BillingSpecifiedPeriod>`:'';
+  const lines=items.map(i=>{const neg=i.amount<0,d=itemDate(i);
+    return`<ram:IncludedSupplyChainTradeLineItem><ram:AssociatedDocumentLineDocument><ram:LineID>${i.n}</ram:LineID></ram:AssociatedDocumentLineDocument>
+<ram:SpecifiedTradeProduct><ram:Name>${xe(TYPES[i.type].label)}</ram:Name><ram:Description>${xe([descOf(i),i.detail].filter(Boolean).join(' · '))}</ram:Description></ram:SpecifiedTradeProduct>
+<ram:SpecifiedLineTradeAgreement><ram:NetPriceProductTradePrice><ram:ChargeAmount>${zfAmt(Math.abs(i.amount))}</ram:ChargeAmount></ram:NetPriceProductTradePrice></ram:SpecifiedLineTradeAgreement>
+<ram:SpecifiedLineTradeDelivery><ram:BilledQuantity unitCode="C62">${neg?'-1':'1'}</ram:BilledQuantity></ram:SpecifiedLineTradeDelivery>
+<ram:SpecifiedLineTradeSettlement><ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>O</ram:CategoryCode></ram:ApplicableTradeTax>${period(d,d)}
+<ram:SpecifiedTradeSettlementLineMonetarySummation><ram:LineTotalAmount>${zfAmt(i.amount)}</ram:LineTotalAmount></ram:SpecifiedTradeSettlementLineMonetarySummation>${i.kontoR?`<ram:ReceivableSpecifiedTradeAccountingAccount><ram:ID>${xe(i.kontoR)}</ram:ID></ram:ReceivableSpecifiedTradeAccountingAccount>`:''}</ram:SpecifiedLineTradeSettlement></ram:IncludedSupplyChainTradeLineItem>`}).join('\n');
+  const sum=zfAmt(items.reduce((a,i)=>a+Number(zfAmt(i.amount)),0));
+  return`<?xml version="1.0" encoding="UTF-8"?>
+<rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100" xmlns:qdt="urn:un:unece:uncefact:data:standard:QualifiedDataType:100" xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+<rsm:ExchangedDocumentContext><ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>urn:cen.eu:en16931:2017</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext>
+<rsm:ExchangedDocument><ram:ID>${xe(c.nr)}</ram:ID><ram:TypeCode>380</ram:TypeCode><ram:IssueDateTime>${zfDate(c.sentAt)}</ram:IssueDateTime>
+<ram:IncludedNote><ram:Content>${xe(`Abrechnung für: ${c.fuer||'–'}. Anlass / Maßnahme: ${c.anlass||'–'}.${c.log&&c.log.length?' Von der Geschäftsstelle korrigiert.':''}`)}</ram:Content></ram:IncludedNote>
+<ram:IncludedNote><ram:Content>${xe(S.zfTaxNote||ZF_TAXNOTE_DEFAULT)}</ram:Content></ram:IncludedNote></rsm:ExchangedDocument>
+<rsm:SupplyChainTradeTransaction>
+${lines}
+<ram:ApplicableHeaderTradeAgreement>
+<ram:SellerTradeParty><ram:ID>${xe('HBV-'+c.userId)}</ram:ID><ram:Name>${xe(`${p.vorname||''} ${p.nachname||''}`.trim())}</ram:Name>${addr(`${p.strasse||''} ${p.hausnr||''}`.trim(),p.plz,p.ort)}${p.email?`<ram:URIUniversalCommunication><ram:URIID schemeID="EM">${xe(p.email)}</ram:URIID></ram:URIUniversalCommunication>`:''}</ram:SellerTradeParty>
+<ram:BuyerTradeParty><ram:Name>${xe(S.zfName||DEFAULT_SETTINGS.zfName)}</ram:Name>${addr(S.zfStrasse,S.zfPlz,S.zfOrt)}</ram:BuyerTradeParty>
+</ram:ApplicableHeaderTradeAgreement>
+<ram:ApplicableHeaderTradeDelivery><ram:ActualDeliverySupplyChainEvent><ram:OccurrenceDateTime>${zfDate(zfIsDate(c.von)?c.von:c.sentAt)}</ram:OccurrenceDateTime></ram:ActualDeliverySupplyChainEvent></ram:ApplicableHeaderTradeDelivery>
+<ram:ApplicableHeaderTradeSettlement><ram:PaymentReference>${xe('Abrechnung '+c.nr)}</ram:PaymentReference><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>
+<ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode>58</ram:TypeCode><ram:Information>SEPA-Überweisung</ram:Information><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>${xe(iban)}</ram:IBANID>${p.kontoinhaber?`<ram:AccountName>${xe(p.kontoinhaber)}</ram:AccountName>`:''}</ram:PayeePartyCreditorFinancialAccount>${p.bic?`<ram:PayeeSpecifiedCreditorFinancialInstitution><ram:BICID>${xe(String(p.bic).replace(/\s/g,'').toUpperCase())}</ram:BICID></ram:PayeeSpecifiedCreditorFinancialInstitution>`:''}</ram:SpecifiedTradeSettlementPaymentMeans>
+<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>${xe(S.zfTaxNote||ZF_TAXNOTE_DEFAULT)}</ram:ExemptionReason><ram:BasisAmount>${sum}</ram:BasisAmount><ram:CategoryCode>O</ram:CategoryCode><ram:ExemptionReasonCode>VATEX-EU-O</ram:ExemptionReasonCode></ram:ApplicableTradeTax>
+${period(c.von,c.bis)}<ram:SpecifiedTradePaymentTerms><ram:Description>Auszahlung durch den HBV nach Prüfung auf das angegebene Konto.</ram:Description></ram:SpecifiedTradePaymentTerms>
+<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>${sum}</ram:LineTotalAmount><ram:TaxBasisTotalAmount>${sum}</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID="EUR">0.00</ram:TaxTotalAmount><ram:GrandTotalAmount>${sum}</ram:GrandTotalAmount><ram:DuePayableAmount>${sum}</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+${c.konto?`<ram:ReceivableSpecifiedTradeAccountingAccount><ram:ID>${xe(c.konto)}</ram:ID></ram:ReceivableSpecifiedTradeAccountingAccount>`:''}</ram:ApplicableHeaderTradeSettlement>
+</rsm:SupplyChainTradeTransaction>
+</rsm:CrossIndustryInvoice>
+`}
+/* PDF/A-3b: Metadaten (XMP mit Factur-X-Erweiterung), Farbprofil sRGB, eingebettete XML-Datei mit AFRelationship, Dokument-ID */
+function zfFinish(doc,zfa,xml,title){const{PDFName,PDFString,PDFHexString}=PDFLib,ctx=doc.context;
+  const now=new Date(Math.floor(Date.now()/1000)*1000),iso=now.toISOString().replace('.000Z','Z');
+  const producer='HBV-Abrechnungsportal (pdf-lib)',creator='HBV-Abrechnungsportal',author='HBV-Abrechnungsportal',ttl=pdfSafe(title);
+  doc.setTitle(ttl);doc.setAuthor(author);doc.setCreator(creator);doc.setProducer(producer);doc.setCreationDate(now);doc.setModificationDate(now);
+  const xmlBytes=new TextEncoder().encode(xml);
+  const ef=ctx.register(ctx.flateStream(xmlBytes,{Type:'EmbeddedFile',Subtype:'text/xml',Params:{Size:xmlBytes.length,ModDate:PDFString.fromDate(now)}}));
+  const fs=ctx.register(ctx.obj({Type:'Filespec',F:PDFString.of('factur-x.xml'),UF:PDFHexString.fromText('factur-x.xml'),EF:{F:ef,UF:ef},Desc:PDFString.of('Rechnungsdaten ZUGFeRD / Factur-X (EN 16931)'),AFRelationship:'Alternative'}));
+  doc.catalog.set(PDFName.of('AF'),ctx.obj([fs]));
+  doc.catalog.set(PDFName.of('Names'),ctx.obj({EmbeddedFiles:{Names:[PDFString.of('factur-x.xml'),fs]}}));
+  const icc=ctx.register(ctx.flateStream(zfa.icc,{N:3}));
+  doc.catalog.set(PDFName.of('OutputIntents'),ctx.obj([{Type:'OutputIntent',S:'GTS_PDFA1',OutputConditionIdentifier:PDFString.of('sRGB IEC61966-2.1'),Info:PDFString.of('sRGB IEC61966-2.1'),DestOutputProfile:icc}]));
+  const li=(n,d)=>`<rdf:li rdf:parseType="Resource"><pdfaProperty:name>${n}</pdfaProperty:name><pdfaProperty:valueType>Text</pdfaProperty:valueType><pdfaProperty:category>external</pdfaProperty:category><pdfaProperty:description>${d}</pdfaProperty:description></rdf:li>`;
+  const xmp=`<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/"><pdfaid:part>3</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance></rdf:Description>
+<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:format>application/pdf</dc:format><dc:title><rdf:Alt><rdf:li xml:lang="x-default">${xe(ttl)}</rdf:li></rdf:Alt></dc:title><dc:creator><rdf:Seq><rdf:li>${xe(author)}</rdf:li></rdf:Seq></dc:creator></rdf:Description>
+<rdf:Description rdf:about="" xmlns:pdf="http://ns.adobe.com/pdf/1.3/"><pdf:Producer>${xe(producer)}</pdf:Producer></rdf:Description>
+<rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/"><xmp:CreatorTool>${xe(creator)}</xmp:CreatorTool><xmp:CreateDate>${iso}</xmp:CreateDate><xmp:ModifyDate>${iso}</xmp:ModifyDate></rdf:Description>
+<rdf:Description rdf:about="" xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/" xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#" xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#">
+<pdfaExtension:schemas><rdf:Bag><rdf:li rdf:parseType="Resource"><pdfaSchema:schema>Factur-X PDFA Extension Schema</pdfaSchema:schema><pdfaSchema:namespaceURI>urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#</pdfaSchema:namespaceURI><pdfaSchema:prefix>fx</pdfaSchema:prefix>
+<pdfaSchema:property><rdf:Seq>${li('DocumentFileName','The name of the embedded XML document')}${li('DocumentType','The type of the hybrid document in capital letters, e.g. INVOICE or ORDER')}${li('Version','The actual version of the standard applying to the embedded XML document')}${li('ConformanceLevel','The conformance level of the embedded XML document')}</rdf:Seq></pdfaSchema:property></rdf:li></rdf:Bag></pdfaExtension:schemas></rdf:Description>
+<rdf:Description rdf:about="" xmlns:fx="urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#"><fx:DocumentType>INVOICE</fx:DocumentType><fx:DocumentFileName>factur-x.xml</fx:DocumentFileName><fx:Version>1.0</fx:Version><fx:ConformanceLevel>EN 16931</fx:ConformanceLevel></rdf:Description>
+</rdf:RDF></x:xmpmeta>
+<?xpacket end="w"?>`;
+  doc.catalog.set(PDFName.of('Metadata'),ctx.register(ctx.stream(new TextEncoder().encode(xmp),{Type:'Metadata',Subtype:'XML'})));
+  const idb=crypto.getRandomValues(new Uint8Array(16)),id=PDFHexString.of([...idb].map(b=>b.toString(16).padStart(2,'0')).join(''));
+  ctx.trailerInfo.ID=ctx.obj([id,id])}
 
 /* ---------- actions ---------- */
 const A={
@@ -1644,6 +1743,9 @@ const FORMS={
       if(!name){toast(`Prüfperson ${i+1}: Bitte den Namen angeben.`);f.elements['pr_name_'+i].focus();return}
       if(pr.some(x=>x.email===email)){toast(`Die Adresse ${email} steht doppelt in der Liste.`);return}
       pr.push({name,funktion,email})}
+    const zv=k=>f.elements[k].value.trim(),zfOnNow=f.elements['zugferd'].checked;
+    if(zfOnNow&&(!zv('zfName')||!zv('zfStrasse')||!zv('zfPlz')||!zv('zfOrt'))){toast('Für die E-Rechnung bitte Name und Anschrift des HBV vollständig eintragen.');(['zfName','zfStrasse','zfPlz','zfOrt'].map(k=>f.elements[k]).find(x=>!x.value.trim())||f.elements['zfName']).focus();return}
+    Object.assign(state.settings,{zugferd:zfOnNow,zfName:zv('zfName'),zfStrasse:zv('zfStrasse'),zfPlz:zv('zfPlz'),zfOrt:zv('zfOrt'),zfTaxNote:zv('zfTaxNote')||ZF_TAXNOTE_DEFAULT});
     state.pruefer=pr;
     state.settings.recipient=f.recipient.value.trim();state.settings.hbvBank=f.elements['hbvbank'].value.trim();state.settings.tourstops=f.elements['tourstops'].value.split('\n').map(x=>x.trim()).filter(Boolean);save();render();toast('Einstellungen gespeichert.')},
 };

@@ -20,6 +20,7 @@ Webbasiertes Abrechnungstool des Hessischen Basketball Verbands. Haupt- und ehre
 - PDF-Erzeugung im Browser mit pdf-lib: Fotos werden in PDF-Seiten umgewandelt, PDF-Belege seitengenau angehängt
 - DATEV-Export als Excel-Datei und DATEV-CSV (Backend der Geschäftsstelle)
 - Prüfungsebene: Die Geschäftsstelle leitet einzelne Abrechnungen an eingetragene Prüfpersonen weiter, die sie sachlich prüfen und freigeben (siehe `EINRICHTUNG.md`, Abschnitt 7). Anleitung für die Prüfpersonen: `app/anleitung-pruefen.html`
+- E-Rechnung: Auf Wunsch entsteht die PDF als ZUGFeRD / Factur-X (EN 16931, PDF/A-3) mit eingebetteten Rechnungsdaten (siehe `EINRICHTUNG.md`, Abschnitt 9). Schriften und Farbprofil dafür liegen in `app/vendor/`.
 
 ## Versionen
 

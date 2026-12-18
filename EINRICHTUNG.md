@@ -105,3 +105,25 @@ Einmalig einrichten:
 1. **Datenbank:** `supabase/migrations/20261218000000_konten_loeschen.sql` im **SQL Editor** ausführen. Das Skript löst die feste Verbindung zwischen Abrechnung und Profil und legt die Tabelle `user_deletions` an.
 2. **Funktion:** `supabase functions deploy delete-user` (mit JWT-Prüfung). Sie läuft mit Dienstrechten und prüft selbst, dass nur die Geschäftsstelle sie aufruft.
 3. **Webseite:** Push auf `main`. Ist die Funktion noch nicht eingespielt, zeigt die Nutzerliste die Spalte „Letzte Anmeldung“ nicht, und das Löschen meldet einen Fehler. Sonst ändert sich nichts.
+
+## 9. E-Rechnung (ZUGFeRD / Factur-X, ab Dezember 2026)
+
+Auf Wunsch erzeugt das Portal die PDF einer eingereichten Abrechnung als E-Rechnung nach EN 16931: ein Archiv-PDF (PDF/A-3b) mit eingebetteter Datei `factur-x.xml` (ZUGFeRD 2 / Factur-X, Profil EN 16931). DATEV und andere Buchhaltungsprogramme lesen die Daten daraus automatisch.
+
+Einschalten: **Einstellungen → E-Rechnung (ZUGFeRD)** anhaken, Name und Anschrift des HBV eintragen und speichern. Den **Steuerhinweis** bitte mit dem Steuerbüro abstimmen. Datenbank und Edge Functions ändern sich dafür nicht.
+
+Inhalt der E-Rechnung:
+
+- **Absender (Verkäufer):** die abrechnende Person mit Anschrift, E-Mail-Adresse und einer festen Kennung `HBV-<Konto-ID>`.
+- **Empfänger (Käufer):** der HBV mit der Anschrift aus den Einstellungen.
+- **Positionen:** je Position Art, Beschreibung, Berechnung, Datum und Betrag. Das Konto steht als Kontierungshinweis (BT-133) dabei, das Konto der Abrechnung als BT-19. Eigenbeteiligungen erscheinen als negative Position.
+- **Umsatzsteuer:** Kategorie O „nicht steuerbar“ mit dem Steuerhinweis aus den Einstellungen; Steuerbetrag 0,00 €.
+- **Zahlung:** SEPA-Überweisung auf die IBAN der Person, Verwendungszweck „Abrechnung <Nummer>“.
+
+Wann **keine** E-Rechnung entsteht: bei Entwürfen, bei einem Saldo zugunsten des HBV (die Person überweist), in der Vorschau für Prüfpersonen mit gekürzter IBAN und wenn die Schriftdateien in `app/vendor/` nicht geladen werden können. Dann entsteht die PDF wie bisher.
+
+Hinweise:
+
+- PDF-Belege werden in der E-Rechnung als Bild eingebunden, weil fremde PDFs die PDF/A-Regeln oft nicht erfüllen. Fotos und Scans werden in RGB umgerechnet.
+- Abrechnungen, die vor dem Einschalten eingereicht wurden, behalten ihre gespeicherte PDF. Wird ihre PDF neu erzeugt (Korrektur, Prüfung oder „Mail senden“ nach fehlender PDF), entsteht die E-Rechnung.
+- Geprüft mit dem Mustang-Validator 2.27 (veraPDF für PDF/A-3b, EN-16931-Schematron): gültig. Hinweise zu XRechnung betreffen nur Rechnungen an Behörden.
