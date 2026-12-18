@@ -181,7 +181,7 @@ tfoot td{font-weight:600}
 const LOGO='hbv-logo.jpg';
 const BEZIRKE=['Kassel','Gießen','Frankfurt','Darmstadt'];
 const FUNKTIONEN_22={erwpraes:'Erweitertes Präsidium',srref:'SR-Referent/in',sreinsatz:'SR-Einsatzleitung',staffel:'Staffelleitung'};
-const FUNKTIONEN_WEITERE={schiedsrichter:'Schiedsrichter/in',ltk:'Lehr- und Trainerkommission (LTK)',srk:'Schiedsrichterkommission (SRK)',landestrainer:'Landestrainer/in',honorartrainer:'Honorartrainer/in',
+const FUNKTIONEN_WEITERE={schiedsrichter:'Schiedsrichter/in',srausbilder:'SR-Ausbilder/in',ltk:'Lehr- und Trainerkommission (LTK)',srk:'Schiedsrichterkommission (SRK)',landestrainer:'Landestrainer/in',honorartrainer:'Honorartrainer/in',
   geschaeftsstelle:'Geschäftsstelle',jugendausschuss:'Jugendausschuss',finanzkommission:'Finanzkommission',finanzpruefung:'Finanzprüfungsausschuss'};
 const FUNKTIONEN={...FUNKTIONEN_22,...FUNKTIONEN_WEITERE};
 const funktionenText=fs=>(fs||[]).map(f=>FUNKTIONEN[f]).filter(Boolean).join(', ');
@@ -261,6 +261,8 @@ const kontoLabel=nr=>nr?`${fmtKonto(nr)} · ${kontoName(nr)}`:'';
 /* Welche Konten zu welcher Funktion passen: ganze Bereiche (g) und einzelne Konten (k) */
 const FUNKTION_KONTEN={
   schiedsrichter:{g:['Schiedsrichterwesen'],k:['66521','66522','66523','66524','68501','68503','68505']},
+  /* SR-Ausbildung je Bezirk, SR-Fortbildung/Coaching, Fortbildung der SR-Ausbilder */
+  srausbilder:{g:[],k:['63031','63032','63033','63034','63035','68212']},
   srk:{g:['Schiedsrichterwesen'],k:['66503','66521','66522','66523','66524','68501','68503','68505']},
   srref:{g:['Schiedsrichterwesen'],k:['66503']},
   sreinsatz:{g:['Schiedsrichterwesen'],k:['66503','68501','68503','68505']},
